@@ -50,9 +50,9 @@ function Install-WavPython {
 # Zet de FLAC's in $XmlIn om en schrijft $XmlOut. $Only: alleen playlists in die
 # map bovenaan (PlaylistFlac), of leeg voor alle playlists. Geeft de telling terug.
 function Convert-RekordboxWav([string]$XmlIn, [string]$XmlOut, [string]$Only) {
-    $argList = @('-I', $WavScript, '--xml', $XmlIn, '--uit', $XmlOut, '--map', (Get-WavDir))
+    $argList = @('-I', $WavScript, '--xml', $XmlIn, '--uit', $XmlOut, '--map', (Get-WavDir), '--taal', $script:Lang)
     if ($Only) { $argList += @('--alleen', $Only) }
-    $st = @{ n = 0; exact = 0; omgezet = 0; bestond = 0; fout = 0; ontbreekt = 0; cover = 0; bytes = 0 }
+    $st = @{ n = 0; exact = 0; omgezet = 0; bestond = 0; fout = 0; ontbreekt = 0; cover = 0; cues = 0; bytes = 0 }
     $onLine = {
         param($l)
         try { $m = $l | ConvertFrom-Json } catch { return }
@@ -70,11 +70,13 @@ function Convert-RekordboxWav([string]$XmlIn, [string]$XmlOut, [string]$Only) {
             if ($m.status -ne 'bestond' -and -not $m.cover) { $txt += (L ' (geen cover in de FLAC)' ' (no cover in the FLAC)') }
             Add-TaskLog ($txt -f $naam, $m.uitleg)
             Update-Task @{ done = [int]$m.i; current = $naam } -Force
+        } elseif ($m.t -eq 'cues') {
+            Add-TaskLog ((L 'Cues zonder naam aanvullen aan de hand van de bas ({0} tracks)' 'Filling in unnamed cues from the bass ({0} tracks)') -f $m.n)
         } elseif ($m.t -eq 'fout') {
             Add-TaskLog ((L 'Mislukt' 'Failed') + ": $naam - $($m.msg)")
             Update-Task @{ done = [int]$m.i } -Force
         } elseif ($m.t -eq 'klaar') {
-            foreach ($k in 'exact', 'omgezet', 'bestond', 'fout', 'ontbreekt', 'cover') { $st[$k] = [int]$m.$k }
+            foreach ($k in 'exact', 'omgezet', 'bestond', 'fout', 'ontbreekt', 'cover', 'cues') { $st[$k] = [int]$m.$k }
             $st.bytes = [double]$m.bytes
         }
     }
@@ -88,6 +90,7 @@ function Format-WavResult($st, $xml) {
     $gbNl = $gb -replace '\.', ','
     $ok = $st.exact + $st.omgezet + $st.bestond
     $msg = L "$ok van $($st.n) FLAC's staan als AIFF in $(Get-WavDir) ($gbNl GB), $($st.cover) met cover." "$ok of $($st.n) FLACs are in $(Get-WavDir) as AIFF ($gb GB), $($st.cover) with a cover."
+    if ($st.cues) { $msg += L " $($st.cues) cues zonder naam hebben een naam en kleur gekregen." " $($st.cues) unnamed cues got a name and colour." }
     if ($st.fout + $st.ontbreekt) { $msg += L " Bij $($st.fout + $st.ontbreekt) mislukt; die blijven FLAC." " Failed for $($st.fout + $st.ontbreekt); those stay FLAC." }
     $msg += (L ' Kies in rekordbox bij rekordbox xml het bestand ' ' In rekordbox, choose this file at rekordbox xml: ') + $xml + '.'
     return $msg

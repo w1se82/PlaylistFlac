@@ -30,8 +30,38 @@ $RbKeys = 'C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B',
           'Cm', 'Dbm', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'Abm', 'Am', 'Bbm', 'Bm'
 # Traktor-trackkleur 1-7 -> rekordbox-kleur
 $RbColours = @{ '1' = '0xFF0000'; '2' = '0xFFA500'; '3' = '0xFFFF00'; '4' = '0x00FF00'; '5' = '0x0000FF'; '6' = '0x660099'; '7' = '0xFF007F' }
-# Traktor-cuetype -> kleur van de hotcue (R, G, B), zoals Traktor ze toont
+# Traktor-cuetype -> kleur van de hotcue (R, G, B), zoals Traktor ze toont; alleen
+# voor cues met een eigen naam die hieronder niet voorkomt
 $RbCueColours = @{ '0' = 0, 120, 255; '1' = 255, 140, 0; '2' = 255, 140, 0; '3' = 255, 210, 0; '5' = 40, 226, 20 }
+# Cuenaam -> kleur uit het hotcue-palet van rekordbox, zodat je op de pads ziet wat
+# er komt: groen = begin, blauw = break, rood = drop, oranje/paars = uitmixen.
+# Namen zoals de analyse ze geeft, in beide talen. Ook in app\analyse\analyse.py en naar_aiff.py.
+$RbCueByName = @{
+    'laad' = 40, 226, 20; 'load' = 40, 226, 20; 'start' = 40, 226, 20; 'mix-in' = 40, 226, 20
+    'break' = 48, 90, 255; 'drop' = 230, 40, 40; 'peak' = 230, 40, 40; 'build' = 195, 175, 4
+    'uitmix -64' = 224, 100, 27; 'mix out -64' = 224, 100, 27
+    'uitmix -32' = 170, 114, 255; 'mix out -32' = 170, 114, 255; 'outro' = 170, 114, 255
+    'loop' = 0, 224, 255
+}
+
+# Naam van een Traktor-cue voor rekordbox: zonder volgnummer ("3 Drop" -> "Drop").
+# Zonder naam: afgeleid uit het type en de plek; wat dan nog onduidelijk is blijft
+# leeg (geen naam, geen kleur). $dur in seconden, $bar = lengte van een maat.
+function Get-CueLabel($c, [double]$dur, [double]$bar) {
+    $name = ("$($c.NAME)" -replace '^\d+\s+', '').Trim()
+    if ($name -and $name -ne 'n.n.') { return $name }
+    $t = (Num $c.START) / 1000
+    switch ("$($c.TYPE)") {
+        '3' { return (L 'Laad' 'Load') }
+        '5' { return 'Loop' }
+        '2' {
+            if ($bar -gt 0 -and $dur -gt 0 -and ($dur - $t) / ($bar / 4) -lt 24) { return 'Outro' }
+            return (L 'Uitmix -32' 'Mix out -32')
+        }
+    }
+    if ($bar -gt 0 -and $t -lt $bar) { return 'Start' }
+    return ''
+}
 
 function Num($s) { return [double]::Parse("$s", $Inv) }
 function Fmt($d, $f = '0.000') { return ([double]$d).ToString($f, $Inv) }
@@ -135,22 +165,26 @@ function Export-Rekordbox {
         }
         if ($tempos.Count) { $stats.grids++ }
 
+        $dur = if ($info.PLAYTIME_FLOAT) { Num $info.PLAYTIME_FLOAT } elseif ($info.PLAYTIME) { Num $info.PLAYTIME } else { 0 }
+        $bar = if ($e.TEMPO -and $e.TEMPO.BPM -and (Num $e.TEMPO.BPM) -gt 0) { 240 / (Num $e.TEMPO.BPM) } else { 0 }
         foreach ($c in $e.CUE_V2) {
             if ($c.TYPE -eq '4') { continue }
             $num = [int]$c.HOTCUE
             $isLoop = $c.TYPE -eq '5' -and (Num $c.LEN) -gt 0
+            $label = Get-CueLabel $c $dur $bar
+            $autoGrid = $label -eq 'AutoGrid'     # markering van Traktor, geen plek om heen te springen
             $m = [ordered]@{
-                Name = $(if ($c.NAME -and $c.NAME -ne 'n.n.') { $c.NAME } else { '' })
+                Name = $(if ($autoGrid) { '' } else { $label })
                 Type = $(if ($isLoop) { 4 } else { 0 })
                 Start = (Fmt ((Num $c.START) / 1000))
             }
             if ($isLoop) { $m.End = Fmt (((Num $c.START) + (Num $c.LEN)) / 1000); $stats.loops++ }
-            $m.Num = $(if ($num -ge 0 -and $num -le 7) { $num } else { -1 })
-            if ($m.Num -ge 0) {
-                $rgb = $RbCueColours[$c.TYPE]
-                if ($rgb) { $m.Red = $rgb[0]; $m.Green = $rgb[1]; $m.Blue = $rgb[2] }
-                $stats.hotcues++
-            } else { $stats.memory++ }
+            $m.Num = $(if ($num -ge 0 -and $num -le 7 -and -not $autoGrid) { $num } else { -1 })
+            $rgb = if ($label) { $RbCueByName[$label.ToLower()] } else { $null }
+            if (-not $rgb -and $label -and -not $autoGrid) { $rgb = $RbCueColours[$c.TYPE] }   # eigen naam
+            if ($isLoop) { $rgb = $RbCueByName['loop'] }
+            if ($rgb) { $m.Red = $rgb[0]; $m.Green = $rgb[1]; $m.Blue = $rgb[2] }
+            if ($m.Num -ge 0) { $stats.hotcues++ } else { $stats.memory++ }
             [void]$marks.Add($m)
         }
 

@@ -2,7 +2,7 @@
 
 **English** | [Nederlands](README.nl.md)
 
-Version 1.6.0-beta
+Version 1.6.1-beta
 
 Your Spotify playlists as folders of FLAC files (or mp3 320), downloaded
 through Soulseek.
@@ -18,6 +18,14 @@ they're waiting for you next time.
 The interface is in English and Dutch. By default it follows your browser's
 language; you can change it with the flag at the top left, next to the gear
 icon.
+
+## New in 1.6.1-beta
+
+- **Hot cues coloured and named by meaning** in rekordbox: green = Load/Start,
+  blue = Break, red = Drop, orange = Mix out -64, purple = Mix out -32/Outro.
+  Names lose their number, and cues without a name get one from their type and
+  place. With *AIFF for older CDJs* the bass around the cue fills in Break, Drop
+  or Mix out too; doubtful ones keep no name and no colour.
 
 ## New in 1.6.0-beta
 
@@ -421,6 +429,14 @@ In rekordbox, set up once:
 
 Good to know:
 
+- **Hot cue colours follow their meaning**, the same on every track:
+  green = Load/Start, blue = Break, red = Drop, orange = Mix out -64,
+  purple = Mix out -32/Outro, cyan = loop. Names lose their number
+  ("3 Drop" becomes "Drop"). A cue without a name gets one from its type and
+  place (load point, fade-out, start); with *AIFF for older CDJs* the bass
+  around the cue fills in Break, Drop or Mix out too. Whatever stays unclear
+  keeps no name and no colour. Traktor's *AutoGrid* marker only becomes a
+  memory cue.
 - rekordbox stores BPM with two decimals. At the end of a track the grid can
   therefore be a few tens of milliseconds off from Traktor at most.
 - With **mp3s**, Traktor and rekordbox sometimes decode the start slightly

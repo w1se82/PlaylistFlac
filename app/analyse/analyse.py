@@ -551,7 +551,10 @@ def T(nl, en):
 # Traktor-cuetypes: 0 cue, 2 fade-out, 3 laadpunt. Alleen de laatste uitmix is een
 # fade-out: in automode stopt Traktor op de eerste fade-out die hij tegenkomt.
 CUE_TYPES = {'laad': 3, 'uit-32': 2}
-RB_CUE_RGB = {0: (0, 120, 255), 2: (255, 140, 0), 3: (255, 210, 0)}
+# rekordbox: kleur naar betekenis, uit het hotcue-palet van rekordbox (groen = begin,
+# blauw = break, rood = drop, oranje/paars = uitmixen). Zelfde als in app\lib\rekordbox.ps1.
+RB_CUE_RGB = {'laad': (40, 226, 20), 'break': (48, 90, 255), 'drop': (230, 40, 40),
+              'uit-64': (224, 100, 27), 'uit-32': (170, 114, 255)}
 
 
 def volume_id(drive):
@@ -825,10 +828,10 @@ def write_rekordbox(path, name, rows):
             battito = ((4 - (k % 4)) % 4) + 1
             x.append(f'    <TEMPO Inizio="{start:.3f}" Bpm="{bpm:.2f}" Metro="4/4" Battito="{battito}"/>')
         for h, (kind, t) in enumerate(r.get('cues', [])):
-            rgb = RB_CUE_RGB[CUE_TYPES.get(kind, 0)]
+            rgb = RB_CUE_RGB.get(kind, (0, 120, 255))
             nm = quoteattr(f'{CUE_OUT[kind]}')
             x.append(f'    <POSITION_MARK Name={nm} Type="0" Start="{t:.3f}" Num="{h}" Red="{rgb[0]}" Green="{rgb[1]}" Blue="{rgb[2]}"/>')
-            x.append(f'    <POSITION_MARK Name={nm} Type="0" Start="{t:.3f}" Num="-1"/>')    # ook als memory cue
+            x.append(f'    <POSITION_MARK Name={nm} Type="0" Start="{t:.3f}" Num="-1" Red="{rgb[0]}" Green="{rgb[1]}" Blue="{rgb[2]}"/>')    # ook als memory cue
         x.append('  </TRACK>')
         tr.append('\n'.join(x))
     out = ['<?xml version="1.0" encoding="UTF-8"?>', '<DJ_PLAYLISTS Version="1.0.0">',

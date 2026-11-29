@@ -2,7 +2,7 @@
 
 [English](README.md) | **Nederlands**
 
-Versie 1.6.0-beta
+Versie 1.6.1-beta
 
 Je Spotify-playlists als mappen met FLAC-bestanden (of mp3 320), gedownload
 via Soulseek.
@@ -14,6 +14,14 @@ alleen de korte radio-versie. Komen er nummers bij op de playlist, dan staan ze
 de volgende keer klaar.
 
 ![PlaylistFlac: per nummer de versies, met een lengtebalk en de Spotify-lengte als cyaan streep](docs/screenshot.png)
+
+## Nieuw in 1.6.1-beta
+
+- **Hotcues met kleur en naam naar betekenis** in rekordbox: groen = Laad/Start,
+  blauw = Break, rood = Drop, oranje = Uitmix -64, paars = Uitmix -32/Outro.
+  Het volgnummer gaat uit de naam, en cues zonder naam krijgen er een op basis
+  van type en plek. Met *AIFF voor oudere CDJ's* vult de bas rond de cue ook
+  Break, Drop of Uitmix aan; twijfelgevallen blijven zonder naam en kleur.
 
 ## Nieuw in 1.6.0-beta
 
@@ -504,6 +512,14 @@ In rekordbox, één keer instellen:
 
 Goed om te weten:
 
+- **De kleur van een hotcue volgt zijn betekenis**, bij elke track hetzelfde:
+  groen = Laad/Start, blauw = Break, rood = Drop, oranje = Uitmix -64,
+  paars = Uitmix -32/Outro, lichtblauw = loop. Het volgnummer gaat uit de naam
+  ("3 Drop" wordt "Drop"). Een cue zonder naam krijgt er een op basis van het
+  type en de plek (laadpunt, fade-out, begin); met *AIFF voor oudere CDJ's*
+  vult de bas rond de cue ook Break, Drop of Uitmix aan. Wat onduidelijk blijft,
+  houdt geen naam en geen kleur. De *AutoGrid*-markering van Traktor wordt
+  alleen een memory cue.
 - rekordbox bewaart BPM met twee decimalen. Aan het eind van een nummer kan
   het grid daardoor hooguit enkele tientallen milliseconden van Traktor
   afwijken.
