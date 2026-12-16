@@ -172,6 +172,7 @@ function Get-PlaylistView([int]$i, [switch]$Refresh) {
         note = $info.Note
         counts = $counts; tracks = $tracks; outDirFiles = $folder.Files.Count
         analyse = (Read-AnalyseRapport $info.Name)
+        anaDoen = @(Get-AnalyseStand $info.Name)
         m3u = (Write-PlaylistM3u $info $outDir)
     }
 }
@@ -372,6 +373,7 @@ function Handle-Request($ctx, $port) {
             Add-ToQueue @{ type = 'wav' }
             Send-Json $ctx @{ ok = $true; running = (Task-Running) }
         }
+        'GET /api/analyse/overzicht' { Send-Json $ctx @{ playlists = @(Get-AnalyseOverzicht) } }
         'POST /api/analyse/install' {
             Add-ToQueue @{ type = 'installeren' }
             Send-Json $ctx @{ ok = $true; running = (Task-Running) }
@@ -383,7 +385,8 @@ function Handle-Request($ctx, $port) {
             $formaten = @($b.formaten | Where-Object { $AnaFormaten -contains $_ })
             if (-not $doen.Count -or -not $formaten.Count) { throw (L 'Kies wat je wilt analyseren en voor welke software.' 'Choose what to analyse and for which software.') }
             foreach ($i in @($b.indexes)) {
-                Add-ToQueue @{ type = 'analyseren'; index = [int]$i; doen = $doen; formaten = $formaten; opnieuw = [bool]$b.opnieuw; hele = [bool]$b.hele; wav = [bool]$b.wav }
+                Add-ToQueue @{ type = 'analyseren'; index = [int]$i; doen = $doen; formaten = $formaten; opnieuw = [bool]$b.opnieuw; hele = [bool]$b.hele; wav = [bool]$b.wav
+                               cues = (Format-CueOpties $b.cues) }
             }
             Send-Json $ctx @{ ok = $true; running = (Task-Running) }
         }

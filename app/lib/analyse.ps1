@@ -125,6 +125,65 @@ function Get-PlaylistFiles($name) {
     return @($files | Where-Object { $_ -match '\.(flac|mp3|wav|aiff?|m4a)$' })
 }
 
+# analyse-cache.json van analyse.py, als pad -> @{ size; mtime; doen }. Pas opnieuw
+# inlezen als het bestand veranderd is: dat kost een paar honderd ms.
+function Read-AnaCache {
+    $p = Join-Path $ExportDir 'analyse-cache.json'
+    if (-not (Test-Path -LiteralPath $p)) { return @{} }
+    $t = (Get-Item -LiteralPath $p).LastWriteTimeUtc
+    if ($script:AnaCacheAt -ne $t) {
+        $h = @{}      # hoofdletters maken niet uit; analyse.py bewaart het pad in kleine letters
+        try { $j = [IO.File]::ReadAllText($p, $Utf8) | ConvertFrom-Json } catch { return $(if ($script:AnaCache) { $script:AnaCache } else { @{} }) }
+        if ($j) {
+            foreach ($pr in $j.PSObject.Properties) {
+                $e = $pr.Value
+                # versie = CACHE_VERSIE in analyse.py: een oudere telt daar ook niet mee
+                if ($e.versie -eq 1) { $h[$pr.Name] = @{ size = [long]$e.size; mtime = [double]$e.mtime; doen = (@($e.doen) -join ',') } }
+            }
+        }
+        $script:AnaCache = $h; $script:AnaCacheAt = $t
+    }
+    return $script:AnaCache
+}
+
+# Per track van de playlist wat analyse.py al gedaan heeft ('cues,energie,grid'), of ''
+# als hij hem nog niet (of niet sinds een wijziging) gezien heeft. Zelfde regel als
+# from_cache: zelfde grootte, tijd hooguit 2 s anders (FAT32).
+function Get-AnalyseStand($name) {
+    $c = Read-AnaCache
+    $epoch = 621355968000000000
+    return @(foreach ($f in @(Get-PlaylistFiles $name)) {
+        $e = $c[$f]
+        $fi = if ($e) { New-Object IO.FileInfo $f }      # sneller dan Get-Item
+        if ($e -and $fi.Exists -and $e.size -eq $fi.Length -and [math]::Abs($e.mtime - ($fi.LastWriteTimeUtc.Ticks - $epoch) / 1e7) -le 2.0) { $e.doen } else { '' }
+    })
+}
+
+# Voor het analysescherm: per playlist naam, cover en de stand per track.
+function Get-AnalyseOverzicht {
+    [void](Load-Config)
+    return @(for ($i = 0; $i -lt $cfg['playlists'].Count; $i++) {
+        # zoals het playlistscherm: uit het geheugen, of nog een keer bij Spotify ophalen
+        $info = try { Get-PlaylistInfo $i } catch { $null }
+        $name = if ($info) { $info.Name } elseif ($cfg['playlists'][$i].Name) { $cfg['playlists'][$i].Name } else { '' }
+        [ordered]@{
+            index = $i; name = $name; cover = $(if ($info) { $info.Cover } else { $null })
+            anaDoen = $(if ($name) { , @(Get-AnalyseStand $name) } else { , @() })
+        }
+    })
+}
+
+# Cue-opties uit de interface als de tekst die analyse.py met --cues krijgt; alleen
+# bekende waarden, de rest laat analyse.py op de standaard.
+function Format-CueOpties($o) {
+    if (-not $o) { return '' }
+    $p = @()
+    if ("$($o.laad)" -in 'begin', 'beat') { $p += "laad=$($o.laad)" }
+    foreach ($k in 'mixin', 'breaks', 'drops', 'uitn') { if ("$($o.$k)" -match '^\d{1,2}$') { $p += "$k=$($o.$k)" } }
+    if ("$($o.uit)" -in '16-32', '32-64') { $p += "uit=$($o.uit)" }
+    return ($p -join ';')
+}
+
 function Run-Analyse($task) {
     if (-not ((Test-Path $AnaReady) -and (Test-Path $AnaPy))) { throw (L 'De analyse is nog niet geinstalleerd.' 'The analysis is not installed yet.') }
     [void](Load-Config)
@@ -157,6 +216,7 @@ function Run-Analyse($task) {
     if ($collectie) { $argList += @('--collectie', $collectie) }
     $argList += @('--cache', (Join-Path $ExportDir 'analyse-cache.json'))
     if ($task.opnieuw) { $argList += '--opnieuw' }
+    if ($task.cues) { $argList += @('--cues', "$($task.cues)") }
 
     $st = @{ ok = 0; bewaard = 0; fout = 0; onzeker = 0; nalopen = 0; nieuw = 0 }
     $onLine = {

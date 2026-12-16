@@ -28,6 +28,10 @@
       </button>
       </div>
     </div>
+    <button class="nav-ana" id="ana-nav" aria-current="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12h1M7 8v8M11 4v16M15 7v10M19 10v4M22 12h-1"/></svg>
+      <span>Analyseren</span><span class="badge zero" id="ana-nav-n" hidden></span>
+    </button>
     <ul class="lists" id="lists"></ul>
     <div class="rail-foot">
       <button class="link plus" id="add">Playlist toevoegen</button>
@@ -197,13 +201,9 @@
   </form>
 </dialog>
 
-<!-- wordt bij elke render in het playlistscherm gehangen (zie placeAnalyse) -->
+<!-- het analysescherm: wordt bij elke render in #ana-slot gehangen (zie placeAnalyse) -->
 <div id="ana-home" hidden>
-  <section id="dlg-rb"><details class="fold" id="ana-fold">
-    <summary id="rb-title">Analyseren &amp; exporteren <span class="opt">beta</span></summary>
-    <p class="hint" id="rb-intro">BPM, beatgrid, cues en key per playlist, klaar voor Traktor en rekordbox. Je muziekbestanden worden alleen gelezen, nooit aangepast.</p>
-    <p class="keep">Beta: het beatgrid is meestal heel nauwkeurig, maar loop de tracks na voor je ermee draait. De cues zijn een vertrekpunt dat je zelf bijschaaft.</p>
-
+  <section id="dlg-rb">
     <!-- nog niet geinstalleerd -->
     <section id="ana-setup" hidden>
       <h3 class="sub">Analyse? Installeer dan Python!</h3>
@@ -212,19 +212,46 @@
       <p class="keep">Alles komt in de map <code>data\analyse</code> van PlaylistFlac (ruim 1 GB). Weggooien kan altijd; dan installeer je het later opnieuw.</p>
     </section>
 
+
     <!-- klaar voor gebruik -->
     <section id="ana-form" hidden>
-      <h3 class="sub">Wat wil je analyseren?</h3>
+      <h2 class="ana-step"><span class="n">2</span><span>Wat wil je analyseren?</span></h2>
       <label class="check"><input type="checkbox" id="ana-grid" checked><span>BPM en beatgrid<small>Het grid begint op de eerste beat van een frase van 32 beats.</small></span></label>
-      <label class="check"><input type="checkbox" id="ana-cues" checked><span>Cues<small>Laadpunt, breaks en drops, en uitmixen op 64 en 32 beats voor het einde (de laatste als fade-out). Kan alleen met beatgrid.</small></span></label>
+      <label class="check"><input type="checkbox" id="ana-cues" checked><span>Cues<small>Waar en welke, stel je hieronder in. Kan alleen met beatgrid.</small></span></label>
       <label class="check"><input type="checkbox" id="ana-key" checked><span>Key uit de tags<small>Als het bestand al een key heeft, bijvoorbeeld van de winkel of Mixed In Key.</small></span></label>
       <label class="check"><input type="checkbox" id="ana-keyest"><span>Key zelf schatten <span class="opt">nog onbetrouwbaar</span><small>Voor tracks zonder key in de tags. Laat je dit uit, dan bepaalt Traktor of rekordbox de key zelf.</small></span></label>
       <label class="check"><input type="checkbox" id="ana-energy"><span>Energy-kleur<small>Energy 1-10 zoals in de DJ Tool, als kleur van de track: 1-3 blauw, 4-5 violet, 6-7 groen, 8-9 oranje, 10 rood. Staat er al een Mixed In Key-energy in de tags, dan geldt die.</small></span></label>
-      <label class="check"><input type="checkbox" id="ana-opnieuw"><span>Tracks die al geanalyseerd zijn opnieuw doen<small>Staat dit uit, dan slaat hij ze over en analyseert hij alleen nieuwe of veranderde tracks.</small></span></label>
-      <label class="check"><input type="checkbox" id="ana-hele"><span>Hele playlist naar Traktor<small>Staat dit uit, dan zet hij alleen de tracks die nu geanalyseerd zijn in de .nml op je bureaublad. Zo blijven cues en grids die je zelf in Traktor hebt aangepast staan. Aan: de .nml bevat de hele playlist en een import zet alles terug naar de analyse.</small></span></label>
-      <h3 class="sub">Voor welke software?</h3>
+
+      <div id="ana-cue-opts">
+        <h2 class="ana-step"><span class="n">3</span><span>Waar komen de cues?</span></h2>
+        <p class="hint">Een voorbeeldtrack: zo vallen de cues met deze instellingen. Bij een echte track zoekt de analyse zelf de breaks en drops.</p>
+        <div class="wave" id="ana-wave" aria-hidden="true"></div>
+        <p class="wave-note" id="ana-wave-note"></p>
+        <div class="cue-grid">
+          <label class="cue-opt"><span>Laadpunt</span>
+            <select id="cue-laad"><option value="begin">Waar de track hoorbaar begint</option><option value="beat">Waar de beat begint</option></select></label>
+          <label class="cue-opt"><span>Mix-in</span>
+            <select id="cue-mixin"><option value="0">Geen</option><option value="16">16 beats na het laadpunt</option><option value="32">32 beats na het laadpunt</option></select></label>
+          <label class="cue-opt"><span>Breaks</span>
+            <select id="cue-breaks"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+          <label class="cue-opt"><span>Drops</span>
+            <select id="cue-drops"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+          <label class="cue-opt"><span>Uitmix voor het einde</span>
+            <select id="cue-uit"><option value="32-64">32 en 64 beats</option><option value="16-32">16 en 32 beats</option></select></label>
+          <label class="cue-opt"><span>Aantal uitmix-cues</span>
+            <select id="cue-uitn"><option value="2">Twee: uitmix en fade-out</option><option value="1">Een: alleen de fade-out</option></select></label>
+        </div>
+        <p class="keep">De fade-out is de uitmix het dichtst bij het einde: daar stopt Traktor in automode. Traktor heeft 8 hot cues; komen er meer uit, dan vallen de zwakste breaks en drops af. Andere instellingen vragen geen nieuwe analyse: tracks die al geanalyseerd zijn krijgen de nieuwe cues zo.</p>
+      </div>
+
+      <h2 class="ana-step"><span class="n" id="ana-step-sw">4</span><span>Voor welke software?</span></h2>
       <label class="check"><input type="checkbox" id="ana-traktor" checked><span>Traktor<small>Een playlist (.nml) om te importeren.</small></span></label>
       <label class="check"><input type="checkbox" id="ana-rb" checked><span>rekordbox<small>Een rekordbox.xml, met de cues als hot cues en memory cues.</small></span></label>
+      <label class="check" id="ana-wav-row"><input type="checkbox" id="ana-wav"><span>AIFF voor oudere CDJ's<small>Oudere CDJ's (van voor de CDJ-2000NXS2) spelen geen FLAC. Met dit vinkje maakt PlaylistFlac van elke FLAC een AIFF (16-bit/44,1 kHz, met cover en tags) in de map <code>AIFF (CDJ)</code> in je muziekmap, en een tweede rekordbox.xml die naar die AIFF's wijst. Grid en cues blijven gelijk, je FLAC's blijven zoals ze zijn. Geldt voor rekordbox, bij de analyse en bij Traktor-collectie → rekordbox. Reken op ongeveer anderhalf keer de ruimte van de FLAC's.</small></span></label>
+
+      <h3 class="sub">Extra</h3>
+      <label class="check"><input type="checkbox" id="ana-opnieuw"><span>Tracks die al geanalyseerd zijn opnieuw doen<small>Staat dit uit, dan slaat hij ze over en analyseert hij alleen nieuwe of veranderde tracks.</small></span></label>
+      <label class="check"><input type="checkbox" id="ana-hele"><span>Hele playlist naar Traktor<small>Staat dit uit, dan zet hij alleen de tracks die nu geanalyseerd zijn in de .nml op je bureaublad. Zo blijven cues en grids die je zelf in Traktor hebt aangepast staan. Aan: de .nml bevat de hele playlist en een import zet alles terug naar de analyse.</small></span></label>
       <p class="keep">Reken op ongeveer een minuut per track. Het loopt via de wachtrij; je kunt intussen gewoon verder.</p>
       <details class="sp-how">
         <summary>Zo haal je het binnen</summary>
@@ -248,8 +275,6 @@
       </details>
     </section>
 
-    <label class="check" id="ana-wav-row"><input type="checkbox" id="ana-wav"><span>AIFF voor oudere CDJ's<small>Oudere CDJ's (van voor de CDJ-2000NXS2) spelen geen FLAC. Met dit vinkje maakt PlaylistFlac van elke FLAC een AIFF (16-bit/44,1 kHz, met cover en tags) in de map <code>AIFF (CDJ)</code> in je muziekmap, en een tweede rekordbox.xml die naar die AIFF's wijst. Grid en cues blijven gelijk, je FLAC's blijven zoals ze zijn. Geldt voor rekordbox, bij de analyse en bij Traktor-collectie → rekordbox. Reken op ongeveer anderhalf keer de ruimte van de FLAC's.</small></span></label>
-
     <div id="rb-body"></div>
     <p class="dlg-err" id="ana-err"></p>
     <div class="dlg-foot">
@@ -257,7 +282,7 @@
       <button type="button" class="btn quiet" id="rb-reveal">Exportmap openen</button>
       <button type="button" class="btn primary" id="rb-go">Analyseren</button>
     </div>
-  </details></section>
+  </section>
 </div>
 
 <dialog id="dlg-add" aria-labelledby="add-title">

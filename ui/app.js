@@ -159,6 +159,8 @@ async function boot() {
       renderRail();
     } catch { /* dan geen teller */ }
   }
+  // het getal bij Analyseren in de zijbalk
+  if ((S.app.setup.analyse || {}).installed) await loadAnaOverzicht();
 }
 
 /* ---------- zijbalk ---------- */
@@ -174,7 +176,13 @@ function renderRail() {
   $("#who").textContent = u ? `Soulseek: ${u}` : "";
   if (S.app.version) $("#ver").textContent = `PlaylistFlac ${S.app.version}`;
   $("#logo-eq").classList.toggle("live", !!S.app.running);
+  $("#ana-nav").setAttribute("aria-current", S.screen === "analyse");
+  const nAna = S.anaOv ? S.anaOv.reduce((n, p) => n + anaMissing(p.anaDoen), 0) : 0;
+  $("#ana-nav-n").hidden = !nAna; $("#ana-nav-n").textContent = nAna;
+  $("#ana-nav-n").title = t("{n} tracks nog niet geanalyseerd", { n: nAna });
+  $("#ana-nav-n").className = "badge" + (nAna ? "" : " zero");
 }
+$("#ana-nav").onclick = () => openAnalyse(null);
 $("#lists").addEventListener("click", (e) => {
   const b = e.target.closest(".pl");
   if (b) openPlaylist(+b.dataset.i);
@@ -185,6 +193,7 @@ $("#lists").addEventListener("click", (e) => {
 async function openPlaylist(i, refresh = false) {
   if (S.view) S.selByKey[S.view.key] = S.sel;
   S.current = i;
+  S.screen = "playlist";
   renderRail();
   if (!S.view || S.view.index !== i) rescueAnalyse(), $("#main").innerHTML = `<div class="empty">${EQ}<h1>${t("Ophalen bij Spotify...")}</h1></div>`;
   try {
@@ -212,6 +221,7 @@ async function openPlaylist(i, refresh = false) {
 /* ---------- hoofdscherm ---------- */
 
 function render() {
+  if (S.screen === "analyse") return renderAnaScreen();
   const v = S.view;
   if (!v) return;
   const c = v.counts;
@@ -227,11 +237,12 @@ function render() {
       <div class="stats">
         <span class="stat"><b>${c.total}</b>${t("op Spotify")}</span>
         ${stat(c.binnen, "binnen", "ok")}${stat(c.kiezen, "klaar om te kiezen", "hot")}${stat(c.zoeken, "nog niet gezocht", "hot")}${stat(c.wachtrij, "in de wachtrij", "hot")}
-        ${stat(c.nietgevonden, "niet gevonden")}${stat(c.overgeslagen, "overgeslagen")}
+        ${stat(c.nietgevonden, "niet gevonden")}${stat(c.overgeslagen, "overgeslagen")}<span id="ana-stat"></span>
       </div>
       ${limitNotice(v)}
       <div class="actions">
         ${c.zoeken ? `<button class="btn primary" data-act="search-new">${t(busy ? "In de wachtrij: zoek {n}" : "Zoek {n} op Soulseek", { n: plural(c.zoeken, "nieuw nummer", "nieuwe nummers") })}</button>` : ""}
+        <button class="btn" data-act="ana-open">${t("Analyseren")}</button>
         <button class="btn" data-act="open">${t("Map openen")}</button>
         <button class="btn quiet" data-act="refresh">${t("Opnieuw ophalen")}</button>
         <button class="btn quiet" data-act="remove">${t("Uit de lijst halen")}</button>
@@ -265,7 +276,6 @@ function render() {
       <div class="actions" style="margin-bottom:14px"><button class="btn" data-act="search-missing">${niet.length === 1 ? t("Dit nummer opnieuw zoeken") : t("Deze {n} opnieuw zoeken", { n: niet.length })}</button></div>
       <div class="rows">${niet.map((x) => row(x, "", `<button class="btn quiet" data-act="skip" data-uri="${esc(x.uri)}">${t("Overslaan")}</button>`)).join("")}</div></section>`;
   }
-  html += `<div id="ana-slot"></div>`;
   html += analyseBlock(v.analyse);
   const binnen = by("binnen");
   if (binnen.length) {
@@ -283,6 +293,7 @@ function render() {
   }
   rescueAnalyse(), $("#main").innerHTML = html;
   placeAnalyse();
+  renderAnaStat();
   renderTask();
   renderBar();
 }
@@ -358,12 +369,12 @@ function analyseBlock(a) {
     </div>`;
   };
   const warn = tracks.filter(nalopen), rest = tracks.filter((t) => !nalopen(t));
-  return `<section><h2>${t("Analyse")} <span class="opt">beta</span></h2>
-    <p class="ana-meta">${t("Zet in de voorkeuren van Traktor eerst het schrijven van tags naar bestanden uit, anders herschrijft hij je muziekbestanden. Dan in deze volgorde: eerst de map met bestanden in Traktor slepen, Traktor afsluiten zodat hij de collectie opslaat, en pas daarna de .nml importeren; anders raakt hij de covers kwijt. Kies bij het importeren <b>Playlist</b>, niet File, anders komen de cues niet binnen.")}</p>
+  return `<section><details class="fold" id="ana-report"><summary>${t("Laatste analyse")} <span class="opt">beta</span> <span class="num">${tracks.length}</span>${warn.length ? ` <span class="ana-warn">${t("{n} om na te lopen", { n: warn.length })}</span>` : ""}</summary>
+    <p class="ana-meta" style="margin-top:10px">${t("Zet in de voorkeuren van Traktor eerst het schrijven van tags naar bestanden uit, anders herschrijft hij je muziekbestanden. Dan in deze volgorde: eerst de map met bestanden in Traktor slepen, Traktor afsluiten zodat hij de collectie opslaat, en pas daarna de .nml importeren; anders raakt hij de covers kwijt. Kies bij het importeren <b>Playlist</b>, niet File, anders komen de cues niet binnen.")}</p>
     <p class="ana-meta">${t("Laatste analyse {datum}: {n} tracks", { datum: esc(a.datum || ""), n: tracks.length })}${warn.length ? `, <b style="color:var(--sun)">${t("{n} om na te lopen", { n: warn.length })}</b>` : t(", niets bijzonders")}. ${t("Geel = even controleren in Traktor of rekordbox, grijs = ter info.")}</p>
     ${warn.map(one).join("")}
     ${rest.length ? `<details class="fold" ${warn.length ? "" : "open"} style="margin-top:12px"><summary style="font-size:16px">${t("Zonder bijzonderheden")} <span class="num">${rest.length}</span></summary>${rest.map(one).join("")}</details>` : ""}
-  </section>`;
+  </details></section>`;
 }
 
 function row(t, extra = "", action = "") {
@@ -381,7 +392,7 @@ function selectedPicks() {
 function renderBar() {
   const v = S.view;
   const bar = $("#bar");
-  if (!v || !v.counts.kiezen) { bar.hidden = true; return; }
+  if (!v || !v.counts.kiezen || S.screen === "analyse") { bar.hidden = true; return; }
   const picks = selectedPicks();
   const tracks = Object.values(S.sel).filter((s) => s.size).length;
   bar.hidden = false;
@@ -512,7 +523,8 @@ async function poll() {
   const switched = S.lastStarted && started && started !== S.lastStarted;
   S.lastStarted = started || S.lastStarted;
   if (switched) {
-    if (S.view) await openPlaylist(S.current);
+    if (S.screen === "analyse") await loadAnaOverzicht();
+    else if (S.view) await openPlaylist(S.current);
     for (const p of S.app.playlists) {
       if (p.index === S.current) continue;
       try { const v = await api(`/api/playlist?i=${p.index}`); S.counts[p.index] = v.counts.kiezen + v.counts.zoeken; } catch {}
@@ -521,7 +533,8 @@ async function poll() {
   } else if (S.wasRunning && !running) {
     // taak net klaar: lijst en tellers opnieuw laden
     const i = S.app.task ? S.app.task.index : S.current;
-    if (i === S.current) await openPlaylist(S.current);
+    if (S.screen === "analyse" || ((S.app.setup.analyse || {}).installed && S.anaOv)) await loadAnaOverzicht();
+    if (i === S.current && S.screen !== "analyse") await openPlaylist(S.current);
     else {
       try { const v = await api(`/api/playlist?i=${i}`); S.counts[i] = v.counts.kiezen + v.counts.zoeken; } catch {}
       renderRail(); render();
@@ -532,7 +545,7 @@ async function poll() {
     renderTask(); renderBar();
   }
   // venster open terwijl Python of de analyse geinstalleerd wordt: bijwerken
-  if ($("#ana-fold").open && !(S.app.setup.analyse || {}).installed && !$("#ana-setup").hidden) renderAnalyse();
+  if (S.screen === "analyse" && !(S.app.setup.analyse || {}).installed && !$("#ana-setup").hidden) renderAnalyse();
   S.wasRunning = running;
   S.polling = false;
   S.pollTimer = setTimeout(poll, running ? 700 : S.spWaiting ? 1000 : 4000);
@@ -567,6 +580,11 @@ $("#main").addEventListener("click", async (e) => {
       await openPlaylist(v.index);
     } else if (act === "open") {
       await api("/api/open", { index: v.index });
+    } else if (act === "ana-open") {
+      await openAnalyse([v.index]);
+    } else if (act === "ana-all" || act === "ana-none") {
+      S.anaSel = new Set(act === "ana-none" ? [] : (S.anaOv || []).filter((p) => anaMissing(p.anaDoen)).map((p) => p.index));
+      renderAnaRows();
     } else if (act === "refresh" || act === "retry") {
       await openPlaylist(S.current, true);
     } else if (act === "remove") {
@@ -949,16 +967,217 @@ function timSync(p) {
 
 /* ---------- analyseren & exporteren ---------- */
 
-// gekozen vinkjes onthouden (alleen in deze browser; mag ontbreken)
+// gekozen vinkjes en cue-opties onthouden (alleen in deze browser; mag ontbreken)
 const ANA_KEYS = ["grid", "cues", "key", "keyest", "energy", "traktor", "rb", "wav"];
+const CUE_KEYS = ["laad", "mixin", "breaks", "drops", "uit", "uitn"];
+const CUE_DEFAULT = { laad: "begin", mixin: "0", breaks: "2", drops: "2", uit: "32-64", uitn: "2" };
 function anaLoad() {
-  try {
-    const v = JSON.parse(localStorage.getItem("pf-analyse") || "null");
-    if (v) ANA_KEYS.forEach((k) => { if (k in v) $(`#ana-${k}`).checked = !!v[k]; });
-  } catch {}
+  let v = null, c = null;
+  try { v = JSON.parse(localStorage.getItem("pf-analyse") || "null"); c = JSON.parse(localStorage.getItem("pf-cues") || "null"); } catch {}
+  if (v) ANA_KEYS.forEach((k) => { if (k in v) $(`#ana-${k}`).checked = !!v[k]; });
+  CUE_KEYS.forEach((k) => {
+    const el = $(`#cue-${k}`), want = c && c[k] != null ? String(c[k]) : CUE_DEFAULT[k];
+    el.value = [...el.options].some((o) => (o.value || o.text) === want) ? want : CUE_DEFAULT[k];
+  });
 }
 function anaSave() {
-  try { localStorage.setItem("pf-analyse", JSON.stringify(Object.fromEntries(ANA_KEYS.map((k) => [k, $(`#ana-${k}`).checked])))); } catch {}
+  try {
+    localStorage.setItem("pf-analyse", JSON.stringify(Object.fromEntries(ANA_KEYS.map((k) => [k, $(`#ana-${k}`).checked]))));
+    localStorage.setItem("pf-cues", JSON.stringify(Object.fromEntries(CUE_KEYS.map((k) => [k, $(`#cue-${k}`).value]))));
+  } catch {}
+  renderAnaStat();
+  if (S.screen === "analyse") { renderAnaRows(); renderAnaOpts(); renderRail(); }
+}
+// Wat de vinkjes nu vragen, zoals analyse.py het doet (cues vraagt ook om het grid).
+function anaDoen() {
+  const doen = [["grid", "grid"], ["cues", "cues"], ["key", "key"], ["keyest", "keyschatting"], ["energy", "energie"]].filter(([id]) => $(`#ana-${id}`).checked).map(([, v]) => v);
+  if (doen.includes("cues") && !doen.includes("grid")) doen.push("grid");
+  return doen;
+}
+function anaCues() {
+  const v = (k) => $(`#cue-${k}`).value;
+  return { laad: v("laad"), mixin: +v("mixin"), breaks: +v("breaks"), drops: +v("drops"), uit: v("uit"), uitn: +v("uitn") };
+}
+// Hoeveel tracks (stand per track van de server) de analyse met deze vinkjes nog moet doen.
+function anaMissing(stand) {
+  const want = anaDoen();
+  if (!Array.isArray(stand) || !want.length || !(S.app.setup.analyse || {}).installed) return 0;
+  return stand.filter((d) => { const have = new Set(d ? String(d).split(",") : []); return want.some((k) => !have.has(k)); }).length;
+}
+
+// Playlistscherm, bovenin: hoeveel tracks nog niet geanalyseerd zijn.
+function renderAnaStat() {
+  const el = $("#ana-stat"), v = S.view;
+  if (!el) return;
+  const n = v ? anaMissing(v.anaDoen) : 0;
+  el.innerHTML = n ? `<span class="stat hot" title="${esc(t("Met de vinkjes van Analyseren & exporteren"))}"><b>${n}</b>${t("nog niet geanalyseerd")}</span>` : "";
+}
+
+/* het analysescherm: 1 playlists kiezen, 2 wat, 3 cues, 4 software */
+
+async function openAnalyse(pre) {
+  if (S.view) S.selByKey[S.view.key] = S.sel;
+  S.screen = "analyse";
+  S.anaPre = pre;
+  S.anaSel = null;
+  renderRail();
+  renderAnaScreen();
+  await loadAnaOverzicht();
+}
+
+async function loadAnaOverzicht() {
+  try {
+    S.anaOv = (await api("/api/analyse/overzicht")).playlists || [];
+  } catch (err) {
+    S.anaOv = S.anaOv || [];
+    S.anaOvErr = err.message;
+  }
+  if (!S.anaSel) {
+    // vanuit een playlist: die; anders alles met tracks die nog niet geanalyseerd zijn
+    S.anaSel = new Set(S.anaPre || S.anaOv.filter((p) => anaMissing(p.anaDoen)).map((p) => p.index));
+  }
+  renderRail();
+  if (S.screen === "analyse") renderAnaRows();
+}
+
+function renderAnaScreen() {
+  const a = S.app.setup.analyse || {};
+  $("#bar").hidden = true;
+  rescueAnalyse(), $("#main").innerHTML = `<div class="stage ana-stage"><header class="ana-head">
+      <h1>${t("Analyseren & exporteren")} <span class="opt">beta</span></h1>
+      <p>${t("BPM, beatgrid, cues en key per playlist, klaar voor Traktor en rekordbox. Je muziekbestanden worden alleen gelezen, nooit aangepast.")}</p>
+      <p class="keep">${t("Beta: het beatgrid is meestal heel nauwkeurig, maar loop de tracks na voor je ermee draait. De cues zijn een vertrekpunt dat je zelf bijschaaft.")}</p>
+    </header></div>
+    <div id="task"></div>
+    ${a.installed ? `<section><h2 class="ana-step"><span class="n">1</span><span>${t("Welke playlists?")}</span></h2>
+      <p class="hint">${t("Per playlist zie je hoeveel tracks nog geanalyseerd moeten worden met de keuzes hieronder. Al geanalyseerde tracks slaat hij over.")}</p>
+      <div class="ana-pls" id="ana-pls"></div>
+      <div class="actions" style="margin-top:12px"><button class="btn quiet" data-act="ana-all">${t("Alles met nieuwe tracks")}</button><button class="btn quiet" data-act="ana-none">${t("Niets")}</button></div>
+    </section>` : ""}
+    <div id="ana-slot"></div>`;
+  placeAnalyse();
+  renderAnalyse();
+  renderAnaRows();
+  renderTask();
+}
+
+function renderAnaRows() {
+  const el = $("#ana-pls");
+  if (!el) return;
+  if (!S.anaOv) { el.innerHTML = `<p class="hint">${EQ} ${t("Playlists ophalen...")}</p>`; updateGo(); return; }
+  if (!S.anaOv.length) { el.innerHTML = `<p class="hint">${t("Nog geen playlists. Voeg er eerst een toe.")}</p>`; updateGo(); return; }
+  el.innerHTML = S.anaOv.map((p) => {
+    const n = (p.anaDoen || []).length, miss = anaMissing(p.anaDoen);
+    const img = p.cover ? `<img src="${esc(p.cover)}" alt="">` : `<span class="ph" aria-hidden="true">${esc((p.name || "?")[0])}</span>`;
+    const st = !n ? `<span class="st">${t("nog geen muziek")}</span>`
+      : miss ? `<span class="st hot"><b>${miss}</b> ${t("van {n} nog te doen", { n })}</span>`
+      : `<span class="st ok">${t("alle {n} geanalyseerd", { n })}</span>`;
+    return `<label class="ana-pl${n ? "" : " off"}"><input type="checkbox" data-i="${p.index}" ${S.anaSel && S.anaSel.has(p.index) ? "checked" : ""} ${n ? "" : "disabled"}>
+      ${img}<span class="nm">${esc(p.name || t("Laden..."))}</span>${st}</label>`;
+  }).join("");
+  updateGo();
+}
+$("#main").addEventListener("change", (e) => {
+  const c = e.target.closest(".ana-pl input");
+  if (!c) return;
+  S.anaSel = S.anaSel || new Set();
+  c.checked ? S.anaSel.add(+c.dataset.i) : S.anaSel.delete(+c.dataset.i);
+  updateGo();
+});
+
+function updateGo() {
+  const a = S.app.setup.analyse || {};
+  if (!a.installed || S.screen !== "analyse") return;
+  const n = S.anaSel ? [...S.anaSel].filter((i) => (S.anaOv || []).some((p) => p.index === i && (p.anaDoen || []).length)).length : 0;
+  $("#rb-go").textContent = n === 1 ? t("1 playlist analyseren") : t("{n} playlists analyseren", { n });
+  $("#rb-go").disabled = !n;
+}
+
+// Cue-opties: alleen tonen met het vinkje Cues; de waveform laat zien waar ze komen.
+function renderAnaOpts() {
+  const on = $("#ana-cues").checked;
+  $("#ana-cue-opts").hidden = !on;
+  $("#ana-step-sw").textContent = on ? "4" : "3";
+  if (on) drawWave();
+}
+
+/* gesimuleerde track: 128 BPM, 768 beats (6 minuten). Zelfde regels als make_cues in analyse.py. */
+const SIM = { play: 16, begin: 0, end: 768, total: 768,
+  downs: [[-3, 192], [-2.6, 448], [-1.5, 352], [-1.2, 608]], ups: [[3, 256], [2.8, 512], [1.8, 128], [1.3, 400]],
+  level: [[0, .16], [16, .5], [128, .78], [192, .26], [256, .95], [352, .6], [400, .9], [448, .24], [512, 1], [608, .58], [640, .7], [736, .38], [760, .14]] };
+const CUE_COL = { laad: "#28e214", mixin: "#28e214", break: "#305aff", drop: "#e62828", uit: "#e0641b", fade: "#aa72ff" };
+
+function makeCues(b, o) {
+  const load = o.laad === "beat" ? b.play : b.begin;
+  const first = [["laad", load]];
+  const backs = o.uit.split("-").map(Number).sort((x, y) => x - y).slice(0, o.uitn);
+  backs.forEach((k) => first.push([`uit-${k}`, Math.round((b.end - k) / 16) * 16]));
+  if (o.mixin) first.push(["mixin", load + o.mixin]);
+  const pick = (lst, k) => {
+    const out = [];
+    for (const [, x] of lst) {
+      if (out.length === k) break;
+      if (x > load && out.every((y) => Math.abs(x - y) >= 64)) out.push(x);
+    }
+    return out;
+  };
+  const br = pick(b.downs, o.breaks), dr = pick(b.ups, o.drops), rest = [];
+  for (let k = 0; k < 4; k++) {
+    if (br[k] !== undefined) rest.push(["break", br[k]]);
+    if (dr[k] !== undefined) rest.push(["drop", dr[k]]);
+  }
+  const seen = [], keep = [];
+  for (const c of [...first, ...rest]) {
+    if (c[1] < 0 || seen.some((x) => Math.abs(c[1] - x) < 4)) continue;
+    seen.push(c[1]); keep.push(c);
+  }
+  return { cues: keep.slice(0, 8).sort((x, y) => x[1] - y[1]), dropped: Math.max(0, keep.length - 8), fade: Math.min(...backs) };
+}
+
+function cueName(kind) {
+  if (kind === "laad") return t("Laad");
+  if (kind === "mixin") return "Mix-in";
+  if (kind === "break") return "Break";
+  if (kind === "drop") return "Drop";
+  return t("Uitmix {n}", { n: "-" + kind.slice(4) });
+}
+
+function drawWave() {
+  const W = 1000, H = 170, top = 46, mid = top + (H - top) / 2, amp = (H - top) / 2 - 4;
+  const o = anaCues(), r = makeCues(SIM, o);
+  const lvl = (b) => { let v = 0; for (const [at, l] of SIM.level) if (b >= at) v = l; return v; };
+  const x = (b) => (b / SIM.total) * W;
+  let bars = "";
+  for (let b = 0; b < SIM.total; b += 2) {
+    const n = Math.abs(Math.sin(b * 12.9898) * 43758.5453) % 1;        // vaste ruis
+    const kick = b % 4 === 0 && lvl(b) > .45 ? .12 : 0;
+    const h = Math.max(1.5, amp * Math.min(1, lvl(b) * (.72 + .28 * n) + kick));
+    bars += `<rect x="${x(b).toFixed(1)}" y="${(mid - h).toFixed(1)}" width="2.1" height="${(2 * h).toFixed(1)}" rx="1"/>`;
+  }
+  // markeringen; namen die te dicht op elkaar komen op een tweede regel
+  let marks = "";
+  const ends = [-1, -1];             // waar het laatste label op regel 0 en 1 ophoudt
+  for (const [kind, beat] of r.cues) {
+    const fade = kind === `uit-${r.fade}`;
+    const col = CUE_COL[kind.startsWith("uit-") ? (fade ? "fade" : "uit") : kind];
+    const label = cueName(kind) + (fade ? " · fade-out" : "");
+    const w = label.length * 6.6 + 14, cx = x(beat);
+    const lx = Math.min(Math.max(cx - 2, 0), W - w);
+    const row = lx >= ends[0] ? 0 : lx >= ends[1] ? 1 : 0;
+    ends[row] = lx + w + 4;
+    const ty = row ? 24 : 2;
+    marks += `<line x1="${cx}" x2="${cx}" y1="${ty + 18}" y2="${H}" stroke="${col}" stroke-width="2"${fade ? ' stroke-dasharray="5 3"' : ""}/>
+      <rect x="${lx}" y="${ty}" width="${w}" height="18" rx="5" fill="${col}"/>
+      <text x="${lx + 7}" y="${ty + 13}" fill="#fff" font-size="11.5" font-weight="700">${esc(label)}</text>`;
+  }
+  // tijdas: minuten
+  let axis = "";
+  for (let m = 1; m < 6; m++) axis += `<text x="${x(m * 128)}" y="${H + 14}" fill="var(--muted)" font-size="10" text-anchor="middle">${m}:00</text>`;
+  $("#ana-wave").innerHTML = `<svg viewBox="0 -2 ${W} ${H + 20}" role="img">
+    <defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--hot-2)"/><stop offset=".5" stop-color="var(--hot)"/><stop offset="1" stop-color="var(--hot-2)"/></linearGradient></defs>
+    <g fill="url(#wg)" opacity=".55">${bars}</g>${marks}${axis}</svg>`;
+  const n = r.cues.length;
+  $("#ana-wave-note").innerHTML = t("{n} cues", { n }) + (r.dropped ? ` <span class="warn">${t("{n} vallen af: Traktor heeft 8 hot cues", { n: r.dropped })}</span>` : "");
 }
 
 function renderAnalyse() {
@@ -968,6 +1187,9 @@ function renderAnalyse() {
   $("#rb-body").innerHTML = "";
   $("#ana-err").textContent = "";
   $("#rb-traktor").hidden = !S.app.setup.traktor;
+  // AIFF voor oudere CDJ's geldt ook voor Traktor-collectie -> rekordbox, dus ook zonder analyse
+  if (a.installed) $("#ana-rb").closest("label").after($("#ana-wav-row"));
+  else $("#rb-body").before($("#ana-wav-row"));
   if (!a.installed) {
     const installing = (S.app.task && S.app.task.type === "installeren" && S.app.task.state === "bezig") ||
                        (S.app.queue || []).some((q) => q.type === "installeren");
@@ -982,28 +1204,26 @@ function renderAnalyse() {
     $("#rb-go").disabled = !a.python || installing;
     return;
   }
-  $("#rb-go").textContent = t("Deze playlist analyseren");
-  $("#rb-go").disabled = false;
+  renderAnaOpts();
+  updateGo();
 }
 
 // Voor #main opnieuw gevuld wordt: het analyseblok eerst in veiligheid brengen.
 function rescueAnalyse() { $("#ana-home").appendChild($("#dlg-rb")); }
 
-// Het analyseblok is een vast stuk pagina (zodat de vinkjes blijven staan) dat
-// bij elke render onder de playlist komt; zonder playlist terug naar zijn schuilplek.
+// Het analyseblok is een vast stuk pagina (zodat de vinkjes blijven staan) dat in
+// het analysescherm komt; daarbuiten terug naar zijn schuilplek.
 function placeAnalyse() {
   const slot = $("#ana-slot");
   if (!slot) return;
   slot.replaceWith($("#dlg-rb"));
-  // de uitkomst van "Traktor-collectie -> rekordbox" laten staan; de rest bijwerken
-  if (!$("#rb-body").innerHTML) renderAnalyse();
 }
-$("#ana-fold").ontoggle = () => { if ($("#ana-fold").open) { $("#rb-body").innerHTML = ""; renderAnalyse(); } };
 anaLoad();
 // cues kunnen alleen met een beatgrid
 $("#ana-cues").onchange = () => { if ($("#ana-cues").checked) $("#ana-grid").checked = true; anaSave(); };
 $("#ana-grid").onchange = () => { if (!$("#ana-grid").checked) $("#ana-cues").checked = false; anaSave(); };
 ["key", "keyest", "energy", "traktor", "rb", "wav"].forEach((k) => { $(`#ana-${k}`).onchange = anaSave; });
+CUE_KEYS.forEach((k) => { $(`#cue-${k}`).onchange = anaSave; });
 
 $("#rb-go").onclick = async () => {
   const a = S.app.setup.analyse || {};
@@ -1017,20 +1237,21 @@ $("#rb-go").onclick = async () => {
       poll();
       return;
     }
-    const indexes = [S.current];
-    const doen = [["grid", "grid"], ["cues", "cues"], ["key", "key"], ["keyest", "keyschatting"], ["energy", "energie"]].filter(([id]) => $(`#ana-${id}`).checked).map(([, v]) => v);
+    const indexes = [...(S.anaSel || [])].filter((i) => (S.anaOv || []).some((p) => p.index === i && (p.anaDoen || []).length));
+    const doen = anaDoen().filter((d) => d !== "grid" || $("#ana-grid").checked || $("#ana-cues").checked);
     const formaten = [["traktor", "traktor"], ["rb", "rekordbox"]].filter(([id]) => $(`#ana-${id}`).checked).map(([, v]) => v);
+    if (!indexes.length) throw new Error(t("Kies minstens een playlist."));
     if (!doen.length) throw new Error(t("Kies wat je wilt analyseren."));
     if (!formaten.length) throw new Error(t("Kies voor welke software."));
     anaSave();
     $("#rb-go").disabled = true;
     await enqueue("/api/analyse", { indexes, doen, formaten, opnieuw: $("#ana-opnieuw").checked, hele: $("#ana-hele").checked,
-      wav: $("#ana-wav").checked && formaten.includes("rekordbox") });
+      wav: $("#ana-wav").checked && formaten.includes("rekordbox"), cues: anaCues() });
     $("#ana-opnieuw").checked = false; $("#ana-hele").checked = false;   // per keer, standaard weer uit
   } catch (err) {
     $("#ana-err").textContent = err.message;
   } finally {
-    $("#rb-go").disabled = false;
+    updateGo();
   }
 };
 

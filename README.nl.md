@@ -2,7 +2,7 @@
 
 [English](README.md) | **Nederlands**
 
-Versie 1.6.2-beta
+Versie 1.7.0-beta
 
 Je Spotify-playlists als mappen met FLAC-bestanden (of mp3 320), gedownload
 via Soulseek.
@@ -14,6 +14,23 @@ alleen de korte radio-versie. Komen er nummers bij op de playlist, dan staan ze
 de volgende keer klaar.
 
 ![PlaylistFlac: per nummer de versies, met een lengtebalk en de Spotify-lengte als cyaan streep](docs/screenshot.png)
+
+## Nieuw in 1.7.0-beta
+
+- **Analyseren in een eigen scherm**: de knop *Analyseren* bovenin de
+  zijbalk. Eerst kies je de playlists (per playlist zie je hoeveel tracks nog
+  geanalyseerd moeten worden), dan wat je wilt analyseren, waar de cues komen
+  en voor welke software. Meerdere playlists gaan in een keer in de wachtrij.
+  In het scherm van een playlist blijven alleen de teller *nog niet
+  geanalyseerd* bovenin en een knop *Analyseren* over; het rapport van de
+  laatste analyse is ingeklapt.
+- **Zelf kiezen waar de cues komen**, met een voorbeeld-waveform die meteen
+  laat zien waar ze vallen: laadpunt waar de track hoorbaar begint of waar de
+  beat begint, een mix-in 16 of 32 beats daarna, 0 tot 4 breaks en drops,
+  uitmix op 16/32 of 32/64 beats voor het einde, met een cue (alleen de
+  fade-out) of twee. Andere instellingen vragen geen nieuwe analyse: tracks
+  die al geanalyseerd zijn krijgen de nieuwe cues meteen. In rekordbox is de
+  fade-out paars en de andere uitmix oranje.
 
 ## Nieuw in 1.6.2-beta
 
@@ -374,19 +391,24 @@ bijgewerkt na elke download en als je de playlist opent.
 *Beta.* Het beatgrid is meestal heel nauwkeurig, maar loop de tracks na voor
 je ermee draait. De cues zijn een vertrekpunt dat je zelf bijschaaft.
 
-**Analyseren & exporteren** (uitklapblok in het scherm van een playlist) zet
-die playlist klaar voor je DJ-software, met:
+**Analyseren & exporteren** (de knop *Analyseren* bovenin de zijbalk) zet
+playlists klaar voor je DJ-software, met:
 
 - **BPM en beatgrid.** De BPM tot op 0,001, het grid op de aanslag van de
   beat. De gridmarker staat op de eerste beat van een frase van 32 beats.
-- **Cues**, maximaal 8 hot cues:
-  - het laadpunt, op de maatstreep waar de track hoorbaar begint;
-  - twee breaks, waar de bas wegvalt;
-  - twee drops, waar de bas terugkomt;
-  - uitmixen 64 en 32 beats voor het einde.
+- **Cues**, maximaal 8 hot cues, zoals je ze instelt (de standaard tussen
+  haakjes):
+  - het laadpunt, waar de track hoorbaar begint of waar de beat begint
+    (hoorbaar), altijd op een maatstreep van het grid;
+  - eventueel een mix-in 16 of 32 beats na het laadpunt (geen);
+  - 0 tot 4 breaks, waar de bas wegvalt (2);
+  - 0 tot 4 drops, waar de bas terugkomt (2);
+  - uitmixen 32 en 64 of 16 en 32 beats voor het einde (32 en 64), allebei
+    of alleen die het dichtst bij het einde.
 
-  Alleen de laatste uitmix-cue is een *fade-out*; in automode stopt Traktor op
-  de eerste fade-out die hij tegenkomt.
+  De uitmix het dichtst bij het einde is een *fade-out*; in automode stopt
+  Traktor op de eerste fade-out die hij tegenkomt. Komen er meer dan 8 cues
+  uit, dan vallen de zwakste breaks en drops af.
 - **Key**: uit de tags als het bestand er al een heeft (van de winkel of Mixed
   In Key). Zelf schatten kan ook, maar is nog onbetrouwbaar en staat daarom
   standaard uit; dan bepaalt Traktor of rekordbox de key.
@@ -428,7 +450,7 @@ Universiteit Linz). De eerste keer:
 1. Installeer **Python 3.13** van [python.org](https://www.python.org/downloads/).
    Op Windows: vink in het eerste scherm *Add python.exe to PATH* aan. Op een
    Mac: kies de macOS-installer.
-2. Klik in PlaylistFlac op *Analyseren & exporteren* → *Analyse installeren*.
+2. Klik in PlaylistFlac op *Analyseren* (bovenin de zijbalk) → *Analyse installeren*.
 
 Dat downloadt ruim 1 GB (vooral PyTorch) naar `data\analyse` en duurt een paar
 minuten. Daarna werkt de analyse ook zonder internet. Weggooien kan altijd:

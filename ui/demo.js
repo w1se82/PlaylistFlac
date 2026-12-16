@@ -7,6 +7,8 @@
      ?demo            een playlist halverwege: kiezen, zoeken, niet gevonden, binnen
      ?demo=nieuw      net toegevoegd: alles moet nog gezocht worden
      ?demo=instellen  eerste keer: de introductie
+     ?demo=analyse    de analyse is geinstalleerd (voor het analysescherm)
+     &scherm=analyse  meteen het analysescherm openen
      &lang=en / &lang=nl  in die taal (anders die van je browser)
    Handig om de rondleiding te testen; die begint elke keer opnieuw.
    ===================================================================== */
@@ -69,7 +71,7 @@
       musicDir: "~\\Music", musicDirFull: "C:\\Users\\demo\\Music",
       alleenFlac: true, timSelector: false, netteNamen: true, voorkeur: "extended, original, club", traktor: true,
       spotify: { app: false, loggedIn: false, user: null, login: null, redirect: "http://127.0.0.1:48721/callback", hasId: false },
-      analyse: { installed: false, python: "3.13.1", exportDir: "C:\\demo\\data\\export" },
+      analyse: { installed: scenario === "analyse", python: "3.13.1", exportDir: "C:\\demo\\data\\export" },
     },
     version: "demo",
     lang: taal === "auto" ? LANG : taal,
@@ -88,8 +90,11 @@
     return {
       index: i, key: `demo${i}`, name: l.name, cover: l.cover, src: l.src, outDir: `C:\\Users\\demo\\Music\\${l.name}`,
       limited: false, fromApi: false, note: null, counts: counts(l), tracks: l.tracks, outDirFiles: 0, analyse: null,
+      anaDoen: stand(l),
     };
   };
+  // per binnengekomen track: de eerste twee al geanalyseerd, de rest nog niet
+  const stand = (l) => l.tracks.filter((t) => t.status === "binnen").map((t, k) => (k < 2 ? "cues,energie,grid,key" : ""));
   const state = () => ({
     ...st,
     setup: { ...st.setup, taal },
@@ -126,6 +131,7 @@
     "GET /api/state": () => state(),
     "GET /api/update": () => ({ newer: false, latest: "demo" }),
     "GET /api/playlist": (q) => view(+q.get("i")),
+    "GET /api/analyse/overzicht": () => ({ playlists: lists.map((l, i) => ({ index: i, name: l.name, cover: l.cover, anaDoen: stand(l) })) }),
     "POST /api/rondleiding": (b) => {
       const r = st.rondleiding;
       if (b.reset) { r.seen = []; r.off = false; }
@@ -205,6 +211,11 @@
   tag.textContent = t("Demo: verzonnen playlists, er wordt niets gedownload");
   tag.style.cssText = "position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:70;background:var(--sun);color:#160f26;font:600 12px/1 var(--body);padding:5px 12px;border-radius:0 0 10px 10px;";
   document.body.appendChild(tag);
+
+  // &scherm=analyse: meteen naar het analysescherm (om te bekijken en te testen)
+  if (params.get("scherm") === "analyse") {
+    const go = setInterval(() => { if (S.view) { clearInterval(go); openAnalyse(null); } }, 200);
+  }
 
   // voor wie aan PlaylistFlac werkt: teksten zonder Engels meteen in beeld (ui/lang-en.js)
   setInterval(() => {

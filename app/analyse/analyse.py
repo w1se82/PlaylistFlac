@@ -379,54 +379,128 @@ def bar_features(f, bpm, anchor):
     return k0, np.array(kick), np.array(bass), np.array(high)
 
 
-def propose_cues(f, bpm, anchor, start=None):
-    """Cues als (soort, beat t.o.v. de gridmarker). Maximaal 8. start: waar de track
-    hoorbaar begint (s); daar komt het laadpunt."""
+def cue_basis(f, bpm, anchor, start=None):
+    """Bouwstenen voor de cues, in beats t.o.v. de gridmarker; None als de track te kort is.
+    Wat de cues uiteindelijk worden hangt af van de cue-opties (make_cues), zodat andere
+    opties geen nieuwe analyse vragen. start: waar de track hoorbaar begint (s)."""
     k0, kick, bass, high = bar_features(f, bpm, anchor)
     n = len(kick)
     if n < 24:
-        return []
+        return None
     lb = np.log(bass + 1e-6); en = lb + np.log(high + 1e-6)
     active = en > np.percentile(en, 50) - 3.0
     beat_of = lambda b: (k0 + b) * 4
     act = np.where(active)[0]
     first, last = (act[0], act[-1]) if len(act) else (0, n - 1)
-    cues = []
     # speelt: de eerste maat waarin de muziek (bas + hoog) speelt, ook als die voor het
     # frasebegin ligt (bv. 8 beats ervoor: de frases verspringen dan later in de track).
     # Breaks en drops tellen ook vanaf daar.
     play = beat_of(first)
-    # laadpunt: de maatstreep waar de track hoorbaar begint, ook in een intro zonder beat
-    load = min(play, load_beat(start, anchor, bpm)) if start is not None else play
-    cues.append(('laad', load, 0))
+    # begin: de maatstreep waar de track hoorbaar begint, ook in een intro zonder beat
+    begin = min(play, load_beat(start, anchor, bpm)) if start is not None else play
     end = beat_of(last + 1)
-    for back in (64, 32):
-        cues.append((f'uit-{back}', int(round((end - back) / 16) * 16), 1))
     cand = []
-    for b in range(8, n - 8):        # bascontrast elke 16 beats, geteld vanaf het frasebegin en vanaf het laadpunt
+    for b in range(8, n - 8):        # bascontrast elke 16 beats, geteld vanaf het frasebegin en vanaf waar het speelt
         x = beat_of(b)
         if (x % 16 and (x - play) % 16) or x <= play or x >= end - 64:
             continue
-        cand.append((lb[b:b + 8].mean() - lb[b - 8:b].mean(), x))
-    downs = sorted(c for c in cand if c[0] < -1.0)
-    ups = sorted((c for c in cand if c[0] > 1.0), reverse=True)
+        cand.append((round(float(lb[b:b + 8].mean() - lb[b - 8:b].mean()), 3), int(x)))
+    downs = sorted(c for c in cand if c[0] < -1.0)[:16]                 # sterkste eerst
+    ups = sorted((c for c in cand if c[0] > 1.0), reverse=True)[:16]
+    return dict(play=int(play), begin=int(begin), end=int(end),
+                downs=[list(c) for c in downs], ups=[list(c) for c in ups])
+
+
+# Cue-opties (--cues): waar het laadpunt komt, een mix-in erna, hoeveel breaks en drops,
+# en de uitmixen voor het einde. De kleinste uitmix is de fade-out.
+CUE_OPTS = dict(laad='begin', mixin=0, breaks=2, drops=2, uit=(32, 64), uitn=2)
+
+
+def parse_cue_opts(s):
+    """'laad=beat;mixin=16;breaks=3;drops=2;uit=16-32;uitn=1' -> dict; onbekend of fout = standaard."""
+    o = dict(CUE_OPTS)
+    for part in (s or '').split(';'):
+        k, _, v = part.partition('=')
+        k, v = k.strip(), v.strip()
+        try:
+            if k == 'laad' and v in ('begin', 'beat'):
+                o['laad'] = v
+            elif k == 'mixin' and int(v) in (0, 16, 32):
+                o['mixin'] = int(v)
+            elif k in ('breaks', 'drops') and 0 <= int(v) <= 4:
+                o[k] = int(v)
+            elif k == 'uit' and v in ('16-32', '32-64'):
+                o['uit'] = tuple(int(x) for x in v.split('-'))
+            elif k == 'uitn' and int(v) in (1, 2):
+                o['uitn'] = int(v)
+        except ValueError:
+            pass
+    return o
+
+
+def make_cues(b, opts, anchor, bpm):
+    """Cues als (soort, beat t.o.v. de gridmarker) uit de bouwstenen van cue_basis.
+    Maximaal 8 (zoveel hot cues heeft Traktor); bij te veel vallen eerst de zwakste
+    breaks en drops af."""
+    if not b:
+        return []
+    load = b['play'] if opts['laad'] == 'beat' else b['begin']
+    first = [('laad', load)]
+    if b.get('end') is not None:
+        backs = sorted(opts['uit'])[:opts['uitn']]          # bij een: alleen de fade-out
+        first += [(f'uit-{back}', int(round((b['end'] - back) / 16) * 16)) for back in backs]
+    if opts['mixin']:
+        first.append(('mixin', load + opts['mixin']))
 
     def pick(lst, k):
         out = []
         for _, x in lst:
-            if all(abs(x - y) >= 64 for y in out):
-                out.append(x)
             if len(out) == k:
                 break
+            if x > load and all(abs(x - y) >= 64 for y in out):
+                out.append(x)
         return out
-    cues += [('break', x, 2) for x in pick(downs, 2)]
-    cues += [('drop', x, 3) for x in pick(ups, 2)]
+    br, dr = pick(b['downs'], opts['breaks']), pick(b['ups'], opts['drops'])
+    rest = []
+    for k in range(4):                 # om en om: de sterkste break, de sterkste drop, ...
+        rest += [('break', x) for x in br[k:k + 1]] + [('drop', x) for x in dr[k:k + 1]]
     seen, keep = [], []
-    for c in sorted(cues, key=lambda c: c[2]):
+    for c in first + rest:
         if anchor + c[1] * 60 / bpm < -0.01 or any(abs(c[1] - s) < 4 for s in seen):
             continue
         seen.append(c[1]); keep.append(c)
     return sorted(keep[:8], key=lambda c: c[1])
+
+
+def basis_from_row(r, start):
+    """Bouwstenen terug uit de cues van een track die voor 1.7 geanalyseerd is (toen met
+    vaste opties). start: hoorbaar begin op de tijdlijn van Traktor, of None.
+    Breaks en drops: alleen de twee die er toen waren."""
+    beat = 60 / r['bpm']; A = r['anchor']
+    xs = [(k, int(round((t - A) / beat))) for k, t in r.get('cues', [])]
+    if not xs:
+        return None
+    laad = [x for k, x in xs if k == 'laad']
+    # had de track al een hoorbaar begin (1.6.2), dan is het laadpunt niet meer waar
+    # het speelt: dat weten we dan niet
+    play = laad[0] if laad and r.get('start') is None else None
+    begin = laad[0] if laad else 0
+    if start is not None:
+        begin = min(begin, load_beat(start, A, r['bpm']))
+    uit = dict((k, x) for k, x in xs if k.startswith('uit-'))
+    end = uit['uit-32'] + 32 if 'uit-32' in uit else uit['uit-64'] + 64 if 'uit-64' in uit else None
+    rank = lambda kind, sign: [[sign * (2 - n * 0.01), x] for n, (k, x) in enumerate(xs) if k == kind]
+    return dict(play=play, begin=begin, end=end, downs=rank('break', -1), ups=rank('drop', 1))
+
+
+def cues_for(r, opts):
+    """De cues van een track (soort, seconden op de tijdlijn van Traktor) met deze opties."""
+    b = r.get('basis')
+    if not b or not r.get('bpm') or r.get('anchor') is None:
+        return []
+    if b.get('play') is None:          # zie basis_from_row
+        b = dict(b, play=b['begin'])
+    return [(k, r['anchor'] + x * 60 / r['bpm']) for k, x in make_cues(b, opts, r['anchor'], r['bpm'])]
 
 
 # ---------------------------------------------------------------- key
@@ -562,8 +636,10 @@ def energy_estimate(y, bpm=None):
 
 # ---------------------------------------------------------------- schrijven
 
-CUE_NAMES = {'laad': 'Laad', 'break': 'Break', 'drop': 'Drop', 'uit-64': 'Uitmix -64', 'uit-32': 'Uitmix -32'}
-CUE_NAMES_EN = {'laad': 'Load', 'break': 'Break', 'drop': 'Drop', 'uit-64': 'Mix out -64', 'uit-32': 'Mix out -32'}
+CUE_NAMES = {'laad': 'Laad', 'mixin': 'Mix-in', 'break': 'Break', 'drop': 'Drop',
+             'uit-64': 'Uitmix -64', 'uit-32': 'Uitmix -32', 'uit-16': 'Uitmix -16'}
+CUE_NAMES_EN = {'laad': 'Load', 'mixin': 'Mix-in', 'break': 'Break', 'drop': 'Drop',
+                'uit-64': 'Mix out -64', 'uit-32': 'Mix out -32', 'uit-16': 'Mix out -16'}
 # De namen in Traktor en rekordbox volgen --taal; het rapport houdt de Nederlandse
 # (de interface vertaalt die). Terugzoeken kent beide, zodat een oude .nml blijft werken.
 CUE_OUT = CUE_NAMES
@@ -574,13 +650,30 @@ LANG = 'nl'
 def T(nl, en):
     """Melding in de taal van de interface (--taal)."""
     return en if LANG == 'en' else nl
-# Traktor-cuetypes: 0 cue, 2 fade-out, 3 laadpunt. Alleen de laatste uitmix is een
-# fade-out: in automode stopt Traktor op de eerste fade-out die hij tegenkomt.
-CUE_TYPES = {'laad': 3, 'uit-32': 2}
 # rekordbox: kleur naar betekenis, uit het hotcue-palet van rekordbox (groen = begin,
-# blauw = break, rood = drop, oranje/paars = uitmixen). Zelfde als in app\lib\rekordbox.ps1.
-RB_CUE_RGB = {'laad': (40, 226, 20), 'break': (48, 90, 255), 'drop': (230, 40, 40),
-              'uit-64': (224, 100, 27), 'uit-32': (170, 114, 255)}
+# blauw = break, rood = drop, oranje = uitmix, paars = fade-out). Zelfde als in
+# app\lib\rekordbox.ps1.
+RB_CUE_RGB = {'laad': (40, 226, 20), 'mixin': (40, 226, 20), 'break': (48, 90, 255), 'drop': (230, 40, 40),
+              'uit': (224, 100, 27), 'fade': (170, 114, 255)}
+
+
+def is_fade(kind, cues):
+    """De uitmix die het dichtst bij het einde ligt is de fade-out: in automode stopt
+    Traktor op de eerste fade-out die hij tegenkomt."""
+    if not kind.startswith('uit-'):
+        return False
+    return int(kind[4:]) == min(int(k[4:]) for k, _ in cues if k.startswith('uit-'))
+
+
+def cue_type(kind, cues):
+    """Traktor-cuetype: 0 cue, 2 fade-out, 3 laadpunt."""
+    return 3 if kind == 'laad' else 2 if is_fade(kind, cues) else 0
+
+
+def cue_rgb(kind, cues):
+    if kind.startswith('uit-'):
+        return RB_CUE_RGB['fade' if is_fade(kind, cues) else 'uit']
+    return RB_CUE_RGB.get(kind, (0, 120, 255))
 
 
 def volume_id(drive):
@@ -804,7 +897,7 @@ def write_nml(path, name, rows, known=None):
             x.append(f'<CUE_V2 NAME="AutoGrid" DISPL_ORDER="0" TYPE="4" START="{r["anchor"] * 1000:.6f}" LEN="0.000000" '
                      f'REPEATS="-1" HOTCUE="-1"><GRID BPM="{r["bpm"]:.6f}"></GRID></CUE_V2>')
         for h, (kind, t) in enumerate(r.get('cues', [])):
-            x.append(f'<CUE_V2 NAME="{h + 1} {CUE_OUT[kind]}" DISPL_ORDER="0" TYPE="{CUE_TYPES.get(kind, 0)}" '
+            x.append(f'<CUE_V2 NAME="{h + 1} {CUE_OUT[kind]}" DISPL_ORDER="0" TYPE="{cue_type(kind, r['cues'])}" '
                      f'START="{t * 1000:.6f}" LEN="0.000000" REPEATS="-1" HOTCUE="{h}"></CUE_V2>')
         x.append('</ENTRY>')
         entries.append('\n'.join(x)); keys.append(f'{volume}{dirn}{file}')
@@ -854,7 +947,7 @@ def write_rekordbox(path, name, rows):
             battito = ((4 - (k % 4)) % 4) + 1
             x.append(f'    <TEMPO Inizio="{start:.3f}" Bpm="{bpm:.2f}" Metro="4/4" Battito="{battito}"/>')
         for h, (kind, t) in enumerate(r.get('cues', [])):
-            rgb = RB_CUE_RGB.get(kind, (0, 120, 255))
+            rgb = cue_rgb(kind, r['cues'])
             nm = quoteattr(f'{CUE_OUT[kind]}')
             x.append(f'    <POSITION_MARK Name={nm} Type="0" Start="{t:.3f}" Num="{h}" Red="{rgb[0]}" Green="{rgb[1]}" Blue="{rgb[2]}"/>')
             x.append(f'    <POSITION_MARK Name={nm} Type="0" Start="{t:.3f}" Num="-1" Red="{rgb[0]}" Green="{rgb[1]}" Blue="{rgb[2]}"/>')    # ook als memory cue
@@ -982,25 +1075,6 @@ def to_cache(cache, p, r, doen):
     cache[cache_key(p)] = dict(file_stamp(p), versie=CACHE_VERSIE, doen=sorted(doen), row=row)
 
 
-def fix_load(cache, p, r, start):
-    """Laadpunt van een eerder geanalyseerde track naar het hoorbare begin (start, in s op
-    de tijdlijn van Traktor). Alleen naar voren: een laadpunt dat al eerder lag blijft."""
-    e = cache.get(cache_key(p))
-    if not e or not e['row'].get('bpm') or e['row'].get('anchor') is None:
-        return
-    row = e['row']
-    beat = 60 / row['bpm']
-    cues = [tuple(c) for c in row.get('cues', [])]
-    t = row['anchor'] + load_beat(start, row['anchor'], row['bpm']) * beat
-    old = [c[1] for c in cues if c[0] == 'laad']
-    if old and t < min(old) - 0.01:
-        cues = [c for c in cues if c[0] != 'laad' and abs(c[1] - t) >= 4 * beat - 0.01] + [('laad', t)]
-        cues.sort(key=lambda c: c[1])
-    row['cues'] = [list(c) for c in cues]
-    row['start'] = start
-    r['cues'] = cues; r['start'] = start
-
-
 def seed_cache(cache, nml, rapport):
     """Neemt de uitkomsten over uit de .nml en het rapport van een eerdere analyse van deze playlist."""
     if not nml or not rapport or not os.path.exists(nml) or not os.path.exists(rapport):
@@ -1056,6 +1130,7 @@ def main():
     ap.add_argument('--cache', help='hier onthouden welke tracks al geanalyseerd zijn')
     ap.add_argument('--opnieuw', action='store_true', help='ook tracks die al geanalyseerd zijn opnieuw doen')
     ap.add_argument('--taal', default='nl', choices=['nl', 'en'], help='taal van meldingen en cue-namen')
+    ap.add_argument('--cues', default='', help="cue-opties, bv. 'laad=begin;mixin=16;breaks=2;drops=2;uit=32-64;uitn=2'")
     a = ap.parse_args()
     global LANG, CUE_OUT
     LANG = a.taal
@@ -1074,6 +1149,7 @@ def main():
         return
 
     doen = set(a.doen.split(','))
+    opts = parse_cue_opts(a.cues)
     if 'cues' in doen:
         doen.add('grid')
     files = [l.strip() for l in open(a.lijst, encoding='utf-8-sig') if l.strip()]
@@ -1090,15 +1166,26 @@ def main():
         r = dict(path=p)
         try:
             old = from_cache(cache, p, doen) if (a.cache and not a.opnieuw) else None
-            if old is not None and 'cues' in doen and old.get('cues') and old.get('start') is None:
-                # van voor 1.6.2: alleen het laadpunt naar het hoorbare begin verplaatsen
-                if librosa is None:
-                    import librosa
-                y, _ = librosa.load(p, sr=SR, mono=True)
-                fix_load(cache, p, old, audible_start(y) + (old.get('mp3_ms') or 0) / 1000)
-                del y
+            if old is not None and 'cues' in doen and 'basis' not in old and old.get('bpm'):
+                # van voor 1.7: bouwstenen uit de cues van toen, plus waar de track hoorbaar begint
+                start = old.get('start')
+                if start is None and old.get('cues'):
+                    if librosa is None:
+                        import librosa
+                    y, _ = librosa.load(p, sr=SR, mono=True)
+                    start = audible_start(y) + (old.get('mp3_ms') or 0) / 1000
+                    del y
+                b = basis_from_row(old, start)
+                e = cache[cache_key(p)]['row']
+                e['basis'] = old['basis'] = b
+                if start is not None:
+                    e['start'] = old['start'] = start
                 if a.cache:
                     save_cache(a.cache, cache)
+            if old is not None and 'cues' in doen and opts['laad'] == 'beat' and (old.get('basis') or {}).get('play', 0) is None:
+                old = None                     # waar de beat begint is niet bewaard: opnieuw
+            if old is not None and 'cues' in doen:
+                old['cues'] = cues_for(old, opts)
             if old is not None:
                 old['_bewaard'] = True
                 rows.append(old)
@@ -1128,8 +1215,8 @@ def main():
                     if 'cues' in doen:
                         start = audible_start(y)
                         r['start'] = start + off
-                        r['cues'] = [(kind, anchor + off + x * 60 / bpm)
-                                     for kind, x, _ in propose_cues(f, bpm, anchor, start)]
+                        r['basis'] = cue_basis(f, bpm, anchor, start)
+                        r['cues'] = cues_for(r, opts)
                 if key is None and 'keyschatting' in doen:
                     key = key_estimate(f); r['key_bron'] = 'geschat'
                 if 'energie' in doen and not r['energy']:

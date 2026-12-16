@@ -459,3 +459,50 @@ h3.sub { font-family: var(--display); font-weight: 700; font-size: 16px; margin:
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ---------- analysescherm ---------- */
+.nav-ana {
+  display: flex; align-items: center; gap: 11px; width: 100%; margin: 0 0 10px; padding: 10px 12px;
+  border-radius: 12px; border: 1px solid rgba(92, 242, 165, .45); background: rgba(92, 242, 165, .07);
+  color: var(--ok); font-weight: 600; text-align: left;
+}
+.nav-ana svg { width: 20px; height: 20px; flex: none; }
+.nav-ana span:first-of-type { flex: 1; }
+.nav-ana:hover { background: rgba(92, 242, 165, .14); }
+.nav-ana[aria-current="true"] { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--ok); }
+.ana-stage { padding-bottom: 6px; }
+.ana-head h1 { font-family: var(--display); font-weight: 800; font-size: clamp(28px, 4vw, 44px); letter-spacing: -.03em; line-height: 1.05; margin: 0 0 12px; }
+.ana-head p { color: var(--muted); margin: 0 0 12px; max-width: 70ch; }
+h2.ana-step { display: flex; align-items: center; gap: 12px; font-family: var(--display); font-weight: 700; font-size: 20px; margin: 34px 0 12px; }
+h2.ana-step .n {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; flex: none;
+  background: linear-gradient(135deg, var(--hot), var(--hot-2)); color: #fff; font-size: 15px;
+}
+#dlg-rb { margin-top: 0; }
+.ana-pls { display: grid; gap: 4px; }
+.ana-pl {
+  display: grid; grid-template-columns: 20px 40px 1fr auto; align-items: center; gap: 12px;
+  padding: 8px 12px; border-radius: 12px; background: rgba(33, 24, 53, .55); cursor: pointer;
+}
+.ana-pl:hover { background: var(--panel); }
+.ana-pl.off { opacity: .5; cursor: default; }
+.ana-pl input { width: 18px; height: 18px; accent-color: var(--hot); margin: 0; }
+.ana-pl img, .ana-pl .ph { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--panel-2); display: grid; place-items: center; font-family: var(--display); color: var(--muted); }
+.ana-pl .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ana-pl .st { color: var(--muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ana-pl .st.hot b { color: var(--hot); font-family: var(--display); font-size: 16px; }
+.ana-pl .st.ok { color: var(--ok); }
+.ana-warn { color: var(--sun); font-size: 14px; font-family: var(--body); font-weight: 600; }
+.wave { background: var(--rail); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 6px; }
+.wave svg { display: block; width: 100%; height: auto; }
+.wave-note { color: var(--muted); font-size: 13px; margin: 6px 2px 14px; }
+.wave-note .warn { color: var(--sun); margin-left: 8px; }
+.cue-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 16px; margin-bottom: 14px; }
+.cue-opt { display: grid; gap: 5px; }
+.cue-opt span { font-weight: 600; font-size: 13px; color: var(--muted); }
+.cue-opt select {
+  width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--text); font: inherit;
+}
+.cue-opt select:focus { border-color: var(--hot); outline: none; box-shadow: 0 0 0 3px var(--hot-soft); }
+@media (max-width: 760px) { .nav-ana { width: auto; margin: 0; order: 2; } .ana-pl { grid-template-columns: 20px 40px 1fr; } .ana-pl .st { grid-column: 3; } }

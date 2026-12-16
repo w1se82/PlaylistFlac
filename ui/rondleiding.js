@@ -59,10 +59,10 @@ const TOUR = (() => {
     },
     {
       id: "analyse", c: "--ok",
-      el: () => document.querySelector("#main #ana-fold > summary"),
+      el: () => document.querySelector("#ana-nav"),
       when: () => S.view && S.view.counts.binnen > 0,
       title: "Klaar voor Traktor of rekordbox",
-      text: "Hier bepaalt PlaylistFlac BPM, beatgrid en cues van wat binnen is. Optioneel en nog in beta. Je muziekbestanden worden alleen gelezen.",
+      text: "Hier bepaalt PlaylistFlac BPM, beatgrid en cues van wat binnen is, voor een of meer playlists tegelijk. Je kiest zelf waar de cues komen. Optioneel en nog in beta; je muziekbestanden worden alleen gelezen.",
     },
     {
       id: "tandwiel", c: "--cyan",

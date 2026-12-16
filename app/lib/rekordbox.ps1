@@ -34,13 +34,14 @@ $RbColours = @{ '1' = '0xFF0000'; '2' = '0xFFA500'; '3' = '0xFFFF00'; '4' = '0x0
 # voor cues met een eigen naam die hieronder niet voorkomt
 $RbCueColours = @{ '0' = 0, 120, 255; '1' = 255, 140, 0; '2' = 255, 140, 0; '3' = 255, 210, 0; '5' = 40, 226, 20 }
 # Cuenaam -> kleur uit het hotcue-palet van rekordbox, zodat je op de pads ziet wat
-# er komt: groen = begin, blauw = break, rood = drop, oranje/paars = uitmixen.
+# er komt: groen = begin, blauw = break, rood = drop, oranje = uitmix, paars = fade-out.
 # Namen zoals de analyse ze geeft, in beide talen. Ook in app\analyse\analyse.py en naar_aiff.py.
 $RbCueByName = @{
     'laad' = 40, 226, 20; 'load' = 40, 226, 20; 'start' = 40, 226, 20; 'mix-in' = 40, 226, 20
     'break' = 48, 90, 255; 'drop' = 230, 40, 40; 'peak' = 230, 40, 40; 'build' = 195, 175, 4
     'uitmix -64' = 224, 100, 27; 'mix out -64' = 224, 100, 27
     'uitmix -32' = 170, 114, 255; 'mix out -32' = 170, 114, 255; 'outro' = 170, 114, 255
+    'uitmix -16' = 170, 114, 255; 'mix out -16' = 170, 114, 255
     'loop' = 0, 224, 255
 }
 
@@ -183,6 +184,8 @@ function Export-Rekordbox {
             $rgb = if ($label) { $RbCueByName[$label.ToLower()] } else { $null }
             if (-not $rgb -and $label -and -not $autoGrid) { $rgb = $RbCueColours[$c.TYPE] }   # eigen naam
             if ($isLoop) { $rgb = $RbCueByName['loop'] }
+            # een uitmix: paars als Traktor hem als fade-out heeft, anders oranje (bij 16/32 is -32 geen fade-out)
+            if ($label -match '^(uitmix|mix out) -\d+$') { $rgb = if ("$($c.TYPE)" -eq '2') { $RbCueByName['outro'] } else { $RbCueByName['uitmix -64'] } }
             if ($rgb) { $m.Red = $rgb[0]; $m.Green = $rgb[1]; $m.Blue = $rgb[2] }
             if ($m.Num -ge 0) { $stats.hotcues++ } else { $stats.memory++ }
             [void]$marks.Add($m)

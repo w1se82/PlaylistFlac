@@ -2,7 +2,7 @@
 
 **English** | [Nederlands](README.nl.md)
 
-Version 1.6.2-beta
+Version 1.7.0-beta
 
 Your Spotify playlists as folders of FLAC files (or mp3 320), downloaded
 through Soulseek.
@@ -18,6 +18,22 @@ they're waiting for you next time.
 The interface is in English and Dutch. By default it follows your browser's
 language; you can change it with the flag at the top left, next to the gear
 icon.
+
+## New in 1.7.0-beta
+
+- **Analysis on its own screen**: the *Analyse* button at the top of the
+  sidebar. First you pick the playlists (each shows how many tracks still need
+  analysing), then what to analyse, where the cues go and for which software.
+  Several playlists go into the queue in one go. On a playlist's screen only
+  the count *not analysed yet* at the top and an *Analyse* button remain; the
+  last analysis report is folded away.
+- **Choose where the cues go**, with an example waveform that shows the cues
+  right away: load point where the track becomes audible or where the beat
+  starts, a mix-in 16 or 32 beats after it, 0 to 4 breaks and drops, mix-out at
+  16/32 or 32/64 beats before the end, with one cue (only the fade-out) or two.
+  Changing these needs no new analysis: tracks already analysed get the new
+  cues straight away. In rekordbox the fade-out is purple and the other
+  mix-out orange.
 
 ## New in 1.6.2-beta
 
@@ -290,19 +306,23 @@ every download and whenever you open the playlist.
 *Beta.* The beatgrid is usually very accurate, but check the tracks before you
 play them out. The cues are a starting point for you to fine-tune.
 
-**Analyse & export** (a fold-out block on a playlist's screen) gets that
-playlist ready for your DJ software, with:
+**Analyse & export** (the *Analyse* button at the top of the sidebar) gets
+playlists ready for your DJ software, with:
 
 - **BPM and beatgrid.** BPM to 0.001, the grid on the attack of the beat. The
   grid marker sits on the first beat of a 32-beat phrase.
-- **Cues**, up to 8 hot cues:
-  - the load point, on the bar line where the track becomes audible;
-  - two breaks, where the bass drops out;
-  - two drops, where the bass comes back;
-  - mix-out points 64 and 32 beats before the end.
+- **Cues**, up to 8 hot cues, as you set them (the defaults in brackets):
+  - the load point, where the track becomes audible or where the beat starts
+    (audible), always on a bar line of the grid;
+  - optionally a mix-in 16 or 32 beats after the load point (none);
+  - 0 to 4 breaks, where the bass drops out (2);
+  - 0 to 4 drops, where the bass comes back (2);
+  - mix-out points 32 and 64 or 16 and 32 beats before the end (32 and 64),
+    both or only the one closest to the end.
 
-  Only the last mix-out cue is a *fade-out*; in automode Traktor stops at the
-  first fade-out it meets.
+  The mix-out closest to the end is a *fade-out*; in automode Traktor stops at
+  the first fade-out it meets. With more than 8 cues the weakest breaks and
+  drops are left out.
 - **Key**: from the tags if the file already has one (from the store or Mixed
   In Key). Estimating it is possible too, but not reliable yet and therefore off
   by default; Traktor or rekordbox then works out the key.
@@ -347,7 +367,7 @@ University Linz). The first time:
 1. Install **Python 3.13** from [python.org](https://www.python.org/downloads/).
    On Windows: tick *Add python.exe to PATH* on the first screen. On a Mac:
    choose the macOS installer.
-2. In PlaylistFlac, click *Analyse & export* → *Install analysis*.
+2. In PlaylistFlac, click *Analyse* (top of the sidebar) → *Install analysis*.
 
 That downloads just over 1 GB (mostly PyTorch) into `data\analyse` and takes a
 few minutes. After that the analysis works offline too. You can always remove
