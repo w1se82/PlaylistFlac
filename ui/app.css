@@ -506,3 +506,16 @@ h2.ana-step .n {
 }
 .cue-opt select:focus { border-color: var(--hot); outline: none; box-shadow: 0 0 0 3px var(--hot-soft); }
 @media (max-width: 760px) { .nav-ana { width: auto; margin: 0; order: 2; } .ana-pl { grid-template-columns: 20px 40px 1fr; } .ana-pl .st { grid-column: 3; } }
+.uitleg { background: rgba(33, 24, 53, .55); border-radius: 12px; padding: 10px 14px 4px; margin: -4px 0 14px 32px; }
+.uitleg summary { margin-bottom: 0; }
+.uitleg[open] summary { margin-bottom: 10px; }
+.uitleg h3.sub { margin-top: 12px; }
+.energy-scale { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; margin: 4px 0 12px; max-width: 520px; }
+.energy-scale span { text-align: center; font: 700 13px/28px var(--display); color: #160f26; border-radius: 6px; }
+.energy-groups, .cue-legend ul { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 5px; }
+.energy-groups li, .cue-legend li { display: flex; align-items: baseline; gap: 8px; color: var(--muted); font-size: 14px; }
+.energy-groups b, .cue-legend b { color: var(--text); white-space: nowrap; }
+.energy-groups i, .cue-legend i { width: 11px; height: 11px; border-radius: 3px; flex: none; align-self: center; }
+.cue-legend { margin: 0 0 16px; }
+.cue-legend p { color: var(--muted); font-size: 13px; margin: 0; max-width: 80ch; }
+@media (max-width: 760px) { .uitleg { margin-left: 0; } }

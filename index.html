@@ -221,12 +221,14 @@
       <label class="check"><input type="checkbox" id="ana-key" checked><span>Key uit de tags<small>Als het bestand al een key heeft, bijvoorbeeld van de winkel of Mixed In Key.</small></span></label>
       <label class="check"><input type="checkbox" id="ana-keyest"><span>Key zelf schatten <span class="opt">nog onbetrouwbaar</span><small>Voor tracks zonder key in de tags. Laat je dit uit, dan bepaalt Traktor of rekordbox de key zelf.</small></span></label>
       <label class="check"><input type="checkbox" id="ana-energy"><span>Energy-kleur<small>Energy 1-10 zoals in de DJ Tool, als kleur van de track: 1-3 blauw, 4-5 violet, 6-7 groen, 8-9 oranje, 10 rood. Staat er al een Mixed In Key-energy in de tags, dan geldt die.</small></span></label>
+      <div id="ana-energy-uitleg"></div>
 
       <div id="ana-cue-opts">
         <h2 class="ana-step"><span class="n">3</span><span>Waar komen de cues?</span></h2>
         <p class="hint">Een voorbeeldtrack: zo vallen de cues met deze instellingen. Bij een echte track zoekt de analyse zelf de breaks en drops.</p>
         <div class="wave" id="ana-wave" aria-hidden="true"></div>
         <p class="wave-note" id="ana-wave-note"></p>
+        <div class="cue-legend" id="ana-cue-legend"></div>
         <div class="cue-grid">
           <label class="cue-opt"><span>Laadpunt</span>
             <select id="cue-laad"><option value="begin">Waar de track hoorbaar begint</option><option value="beat">Waar de beat begint</option></select></label>

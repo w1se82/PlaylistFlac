@@ -1180,6 +1180,33 @@ function drawWave() {
   $("#ana-wave-note").innerHTML = t("{n} cues", { n }) + (r.dropped ? ` <span class="warn">${t("{n} vallen af: Traktor heeft 8 hot cues", { n: r.dropped })}</span>` : "");
 }
 
+// Uitleg bij energy (schaal en kleuren) en bij de kleuren van de cues.
+const ENERGY_GROEPEN = [
+  [1, 3, "blauw", "Rustig: warm-up, intro's, chill."],
+  [4, 5, "violet", "Kabbelend: deep en groovy, de avond komt op gang."],
+  [6, 7, "groen", "Lekker lopend: het hart van een set."],
+  [8, 9, "oranje", "Stevig: peak time."],
+  [10, 10, "rood", "Alles erop: de piek, spaarzaam inzetten."],
+];
+function renderAnaUitleg() {
+  const kleur = (e) => ANA_KLEUR[ENERGY_GROEPEN.find(([a, b]) => e >= a && e <= b)[2]];
+  const cells = Array.from({ length: 10 }, (_, k) => `<span style="background:${kleur(k + 1)}">${k + 1}</span>`).join("");
+  $("#ana-energy-uitleg").innerHTML = `<details class="sp-how uitleg"><summary>${t("Wat betekenen energy en de kleuren?")}</summary>
+    <p class="hint">${t("Energy is een getal van 1 tot 10 voor hoeveel een track losgaat, zoals Mixed In Key het geeft. PlaylistFlac zet het als kleur op de track, zodat je in de browser van Traktor of rekordbox in een oogopslag ziet wat rustig is en wat knalt.")}</p>
+    <div class="energy-scale">${cells}</div>
+    <ul class="energy-groups">${ENERGY_GROEPEN.map(([a, b, k, txt]) =>
+      `<li><i style="background:${ANA_KLEUR[k]}"></i><b>${a === b ? a : `${a}-${b}`} ${t(k)}</b> ${t(txt)}</li>`).join("")}</ul>
+    <h3 class="sub">${t("Hoe komt hij aan het getal?")}</h3>
+    <p class="hint">${t("Staat er al een energy in de tags (van Mixed In Key), dan neemt hij die over. Anders schat hij het getal uit het luide deel van de track: hoeveel bas, hoeveel aanslagen per seconde, hoeveel percussie, het tempo en de luidheid. Gemiddeld zit de schatting ongeveer een niveau naast Mixed In Key. Dezelfde track krijgt altijd hetzelfde getal, in welke playlist hij ook staat.")}</p>
+    <h3 class="sub">${t("Waar zie je het?")}</h3>
+    <p class="hint">${t("In Traktor als kleur in de kolom Color, in rekordbox als kleur van de track, en hier in het rapport van de laatste analyse als bolletje met het getal. Een kleur die je zelf aan een track gaf wordt overschreven als je de .nml of de rekordbox.xml inleest.")}</p>
+  </details>`;
+  const cue = [["laad", "Laad en Mix-in", "erin: hier start je de track of mix je hem in."], ["break", "Break", "de bas valt weg."],
+    ["drop", "Drop", "de bas komt terug."], ["uit", "Uitmix", "begin hier met uitmixen."], ["fade", "Fade-out", "het einde van de mix; Traktor stopt hier in automode."]];
+  $("#ana-cue-legend").innerHTML = `<ul>${cue.map(([k, n, txt]) => `<li><i style="background:${CUE_COL[k]}"></i><b>${t(n)}</b> ${t(txt)}</li>`).join("")}</ul>
+    <p>${t("Zo kleuren de hot cues in rekordbox. Traktor kleurt cues naar soort en niet naar naam: het laadpunt geel, de fade-out oranje en de rest blauw. Daar zie je aan de naam wat het is.")}</p>`;
+}
+
 function renderAnalyse() {
   const a = S.app.setup.analyse || {};
   $("#ana-setup").hidden = !!a.installed;
@@ -1204,6 +1231,7 @@ function renderAnalyse() {
     $("#rb-go").disabled = !a.python || installing;
     return;
   }
+  if (!$("#ana-cue-legend").innerHTML) renderAnaUitleg();
   renderAnaOpts();
   updateGo();
 }
