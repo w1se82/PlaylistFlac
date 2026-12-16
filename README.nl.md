@@ -2,7 +2,7 @@
 
 [English](README.md) | **Nederlands**
 
-Versie 1.7.0-beta
+Versie 1.7.1-beta
 
 Je Spotify-playlists als mappen met FLAC-bestanden (of mp3 320), gedownload
 via Soulseek.
@@ -14,6 +14,12 @@ alleen de korte radio-versie. Komen er nummers bij op de playlist, dan staan ze
 de volgende keer klaar.
 
 ![PlaylistFlac: per nummer de versies, met een lengtebalk en de Spotify-lengte als cyaan streep](docs/screenshot.png)
+
+## Nieuw in 1.7.1-beta
+
+- **Uitleg over energy en de kleuren** in het analysescherm: de schaal 1-10
+  in kleur met wat elke kleur betekent, hoe het getal bepaald wordt en waar
+  je het ziet, en onder de waveform een legenda van de cue-kleuren.
 
 ## Nieuw in 1.7.0-beta
 

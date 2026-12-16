@@ -2,7 +2,7 @@
 
 **English** | [Nederlands](README.nl.md)
 
-Version 1.7.0-beta
+Version 1.7.1-beta
 
 Your Spotify playlists as folders of FLAC files (or mp3 320), downloaded
 through Soulseek.
@@ -18,6 +18,12 @@ they're waiting for you next time.
 The interface is in English and Dutch. By default it follows your browser's
 language; you can change it with the flag at the top left, next to the gear
 icon.
+
+## New in 1.7.1-beta
+
+- **Explanation of energy and the colours** in the analysis screen: the 1-10
+  scale in colour with what each colour means, how the number is worked out
+  and where you see it, plus a legend of the cue colours under the waveform.
 
 ## New in 1.7.0-beta
 
