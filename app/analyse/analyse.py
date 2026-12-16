@@ -896,8 +896,9 @@ def write_nml(path, name, rows, known=None):
         if r.get('anchor') is not None:
             x.append(f'<CUE_V2 NAME="AutoGrid" DISPL_ORDER="0" TYPE="4" START="{r["anchor"] * 1000:.6f}" LEN="0.000000" '
                      f'REPEATS="-1" HOTCUE="-1"><GRID BPM="{r["bpm"]:.6f}"></GRID></CUE_V2>')
-        for h, (kind, t) in enumerate(r.get('cues', [])):
-            x.append(f'<CUE_V2 NAME="{h + 1} {CUE_OUT[kind]}" DISPL_ORDER="0" TYPE="{cue_type(kind, r['cues'])}" '
+        cues = r.get('cues', [])
+        for h, (kind, t) in enumerate(cues):
+            x.append(f'<CUE_V2 NAME="{h + 1} {CUE_OUT[kind]}" DISPL_ORDER="0" TYPE="{cue_type(kind, cues)}" '
                      f'START="{t * 1000:.6f}" LEN="0.000000" REPEATS="-1" HOTCUE="{h}"></CUE_V2>')
         x.append('</ENTRY>')
         entries.append('\n'.join(x)); keys.append(f'{volume}{dirn}{file}')
@@ -1244,7 +1245,8 @@ def main():
         save_cache(a.cache, cache)
     known = read_collection(a.collectie) if (a.nml or a.nml_nieuw) else None
     if a.nml:
-        write_nml(a.nml, a.naam, rows, known)
+        # zonder de mislukte tracks: een lege regel zou bij het importeren hun grid en cues wissen
+        write_nml(a.nml, a.naam, [r for r in rows if not r.get('fout')], known)
     nieuw = [r for r in rows if not r.get('_bewaard') and not r.get('fout')]
     if a.nml_nieuw:
         # alleen wat net geanalyseerd is: importeren laat je eigen cues bij de rest met rust
@@ -1253,7 +1255,7 @@ def main():
         elif os.path.exists(a.nml_nieuw):
             os.remove(a.nml_nieuw)
     if a.rekordbox:
-        write_rekordbox(a.rekordbox, a.naam, rows)
+        write_rekordbox(a.rekordbox, a.naam, [r for r in rows if not r.get('fout')])
     if a.rapport:
         write_rapport(a.rapport, a.naam, rows, doen)
     say(t='klaar', n=len(rows), nieuw=len(nieuw), nml=a.nml, rekordbox=a.rekordbox)

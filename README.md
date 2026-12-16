@@ -2,7 +2,7 @@
 
 **English** | [Nederlands](README.nl.md)
 
-Version 1.7.1-beta
+Version 1.7.2-beta
 
 Your Spotify playlists as folders of FLAC files (or mp3 320), downloaded
 through Soulseek.
@@ -18,6 +18,13 @@ they're waiting for you next time.
 The interface is in English and Dutch. By default it follows your browser's
 language; you can change it with the flag at the top left, next to the gear
 icon.
+
+## New in 1.7.2-beta
+
+- **Fix: the analysis works again with Python 3.10 and 3.11.** In 1.7.0 and
+  1.7.1 it only started with Python 3.12 or newer.
+- **Failed tracks stay out of the .nml and rekordbox.xml.** An empty entry
+  would wipe that track's grid and cues on import; the report still lists it.
 
 ## New in 1.7.1-beta
 

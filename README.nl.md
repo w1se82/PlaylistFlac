@@ -2,7 +2,7 @@
 
 [English](README.md) | **Nederlands**
 
-Versie 1.7.1-beta
+Versie 1.7.2-beta
 
 Je Spotify-playlists als mappen met FLAC-bestanden (of mp3 320), gedownload
 via Soulseek.
@@ -14,6 +14,14 @@ alleen de korte radio-versie. Komen er nummers bij op de playlist, dan staan ze
 de volgende keer klaar.
 
 ![PlaylistFlac: per nummer de versies, met een lengtebalk en de Spotify-lengte als cyaan streep](docs/screenshot.png)
+
+## Nieuw in 1.7.2-beta
+
+- **Reparatie: de analyse werkt weer met Python 3.10 en 3.11.** In 1.7.0 en
+  1.7.1 startte hij alleen met Python 3.12 of nieuwer.
+- **Mislukte tracks blijven uit de .nml en de rekordbox.xml.** Een lege regel
+  zou bij het importeren het grid en de cues van die track wissen; het rapport
+  noemt ze nog wel.
 
 ## Nieuw in 1.7.1-beta
 
