@@ -18,12 +18,19 @@ function Compare-AppVersion([string]$a, [string]$b) {
     return [string]::CompareOrdinal($x.Extra, $y.Extra)
 }
 
-# De nieuwste uitgave op GitHub, ook als die beta is (/releases/latest slaat die over).
+# De nieuwste uitgave op GitHub voor deze versie. Een gewone versie (2.0.0) krijgt
+# alleen gewone versies aangeboden; wie een beta heeft (1.7.2-beta) ook beta's.
 function Get-LatestRelease {
     $list = Invoke-RestMethod -UseBasicParsing -TimeoutSec 10 "https://api.github.com/repos/$UpdateRepo/releases?per_page=20"
+    return (Select-LatestRelease $list $Version)
+}
+
+function Select-LatestRelease($list, [string]$current) {
+    $stable = $current -notmatch '-'
     $best = $null
     foreach ($r in $list) {
         if ($r.draft -or $r.tag_name -notmatch '^v?\d+(\.\d+)+(-.+)?$') { continue }
+        if ($stable -and ($r.prerelease -or $r.tag_name -match '-')) { continue }
         $asset = @($r.assets | Where-Object { $_.name -match '^PlaylistFlac-.+\.zip$' }) | Select-Object -First 1
         if (-not $asset) { continue }
         $v = $r.tag_name -replace '^v', ''

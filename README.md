@@ -2,7 +2,7 @@
 
 **English** | [Nederlands](README.nl.md)
 
-Version 1.7.2-beta
+Version 2.0.0
 
 Your Spotify playlists as folders of FLAC files (or mp3 320), downloaded
 through Soulseek.
@@ -18,6 +18,19 @@ they're waiting for you next time.
 The interface is in English and Dutch. By default it follows your browser's
 language; you can change it with the flag at the top left, next to the gear
 icon.
+
+## New in 2.0.0: the first release
+
+No more beta. Everything has now been used for real: downloading, Spotify
+playlists over 100 tracks, the analysis and its new screen, importing into
+Traktor and rekordbox, the update button, and running on a Mac.
+
+- **The update button offers only releases from now on.** Whoever still has a
+  beta (1.7.2-beta or older) is offered 2.0.0 as usual.
+- **Tests for the analysis**, including a check that it keeps running on
+  Python 3.10 and 3.11.
+- *Estimate the key* stays marked as not reliable yet and is off by default;
+  the key from the tags works fine.
 
 ## New in 1.7.2-beta
 
@@ -176,9 +189,8 @@ the **gear icon** at the top left.
 
 ### On a Mac
 
-*Beta: this version has been built and tested on Windows and Linux, not yet on
-a real Mac. If something goes wrong, let us know what you see (a screenshot of
-the Terminal window helps most).*
+*If something goes wrong, let us know what you see (a screenshot of the
+Terminal window helps most).*
 
 1. **Install PowerShell 7** (once, free, from Microsoft). Download the `.pkg`
    for macOS via
@@ -316,8 +328,8 @@ every download and whenever you open the playlist.
 
 ## Analyse and export
 
-*Beta.* The beatgrid is usually very accurate, but check the tracks before you
-play them out. The cues are a starting point for you to fine-tune.
+Check the tracks before you play them out: the beatgrid is usually very
+accurate, and the cues are a starting point for you to fine-tune.
 
 **Analyse & export** (the *Analyse* button at the top of the sidebar) gets
 playlists ready for your DJ software, with:

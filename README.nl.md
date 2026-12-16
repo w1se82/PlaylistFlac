@@ -2,7 +2,7 @@
 
 [English](README.md) | **Nederlands**
 
-Versie 1.7.2-beta
+Versie 2.0.0
 
 Je Spotify-playlists als mappen met FLAC-bestanden (of mp3 320), gedownload
 via Soulseek.
@@ -14,6 +14,19 @@ alleen de korte radio-versie. Komen er nummers bij op de playlist, dan staan ze
 de volgende keer klaar.
 
 ![PlaylistFlac: per nummer de versies, met een lengtebalk en de Spotify-lengte als cyaan streep](docs/screenshot.png)
+
+## Nieuw in 2.0.0: de eerste release
+
+Geen beta meer. Alles is nu echt gebruikt: downloaden, Spotify-playlists van
+meer dan 100 nummers, de analyse en het nieuwe scherm daarvan, importeren in
+Traktor en rekordbox, de updateknop, en draaien op een Mac.
+
+- **De updateknop biedt voortaan alleen releases aan.** Wie nog een beta
+  heeft (1.7.2-beta of ouder) krijgt 2.0.0 gewoon aangeboden.
+- **Tests voor de analyse**, ook een controle dat hij op Python 3.10 en 3.11
+  blijft werken.
+- *Key zelf schatten* blijft gemarkeerd als nog onbetrouwbaar en staat
+  standaard uit; de key uit de tags werkt goed.
 
 ## Nieuw in 1.7.2-beta
 
@@ -258,9 +271,8 @@ muziekmap, voorkeuren en je eerste playlist. Later wijzigen kan via het
 
 ### Op een Mac
 
-*Beta: deze versie is gebouwd en getest op Windows en Linux, nog niet op een
-echte Mac. Loopt er iets mis, geef dan door wat je ziet (een schermfoto van
-het Terminal-venster helpt het meest).*
+*Loopt er iets mis, geef dan door wat je ziet (een schermfoto van het
+Terminal-venster helpt het meest).*
 
 1. **PowerShell 7 installeren** (eenmalig, gratis, van Microsoft). Download
    het `.pkg`-bestand voor macOS via
@@ -402,8 +414,8 @@ bijgewerkt na elke download en als je de playlist opent.
 
 ## Analyseren en exporteren
 
-*Beta.* Het beatgrid is meestal heel nauwkeurig, maar loop de tracks na voor
-je ermee draait. De cues zijn een vertrekpunt dat je zelf bijschaaft.
+Loop de tracks na voor je ermee draait: het beatgrid is meestal heel
+nauwkeurig, en de cues zijn een vertrekpunt dat je zelf bijschaaft.
 
 **Analyseren & exporteren** (de knop *Analyseren* bovenin de zijbalk) zet
 playlists klaar voor je DJ-software, met:

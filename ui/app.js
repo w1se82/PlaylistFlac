@@ -369,7 +369,7 @@ function analyseBlock(a) {
     </div>`;
   };
   const warn = tracks.filter(nalopen), rest = tracks.filter((t) => !nalopen(t));
-  return `<section><details class="fold" id="ana-report"><summary>${t("Laatste analyse")} <span class="opt">beta</span> <span class="num">${tracks.length}</span>${warn.length ? ` <span class="ana-warn">${t("{n} om na te lopen", { n: warn.length })}</span>` : ""}</summary>
+  return `<section><details class="fold" id="ana-report"><summary>${t("Laatste analyse")} <span class="num">${tracks.length}</span>${warn.length ? ` <span class="ana-warn">${t("{n} om na te lopen", { n: warn.length })}</span>` : ""}</summary>
     <p class="ana-meta" style="margin-top:10px">${t("Zet in de voorkeuren van Traktor eerst het schrijven van tags naar bestanden uit, anders herschrijft hij je muziekbestanden. Dan in deze volgorde: eerst de map met bestanden in Traktor slepen, Traktor afsluiten zodat hij de collectie opslaat, en pas daarna de .nml importeren; anders raakt hij de covers kwijt. Kies bij het importeren <b>Playlist</b>, niet File, anders komen de cues niet binnen.")}</p>
     <p class="ana-meta">${t("Laatste analyse {datum}: {n} tracks", { datum: esc(a.datum || ""), n: tracks.length })}${warn.length ? `, <b style="color:var(--sun)">${t("{n} om na te lopen", { n: warn.length })}</b>` : t(", niets bijzonders")}. ${t("Geel = even controleren in Traktor of rekordbox, grijs = ter info.")}</p>
     ${warn.map(one).join("")}
@@ -1044,9 +1044,9 @@ function renderAnaScreen() {
   const a = S.app.setup.analyse || {};
   $("#bar").hidden = true;
   rescueAnalyse(), $("#main").innerHTML = `<div class="stage ana-stage"><header class="ana-head">
-      <h1>${t("Analyseren & exporteren")} <span class="opt">beta</span></h1>
+      <h1>${t("Analyseren & exporteren")}</h1>
       <p>${t("BPM, beatgrid, cues en key per playlist, klaar voor Traktor en rekordbox. Je muziekbestanden worden alleen gelezen, nooit aangepast.")}</p>
-      <p class="keep">${t("Beta: het beatgrid is meestal heel nauwkeurig, maar loop de tracks na voor je ermee draait. De cues zijn een vertrekpunt dat je zelf bijschaaft.")}</p>
+      <p class="keep">${t("Loop de tracks na voor je ermee draait: het beatgrid is meestal heel nauwkeurig, en de cues zijn een vertrekpunt dat je zelf bijschaaft.")}</p>
     </header></div>
     <div id="task"></div>
     ${a.installed ? `<section><h2 class="ana-step"><span class="n">1</span><span>${t("Welke playlists?")}</span></h2>

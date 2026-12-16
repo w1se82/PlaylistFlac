@@ -110,6 +110,15 @@ try {
     Check 'versie nieuwer' (Compare-AppVersion '1.4.0' '1.3.5-beta') 1
     Check 'versie beta ouder' (Compare-AppVersion '1.4.0-beta' '1.4.0') -1
     Check 'versie gelijk' (Compare-AppVersion 'v1.3.5-beta' '1.3.5-beta') 0
+    # updatekanaal: een gewone versie krijgt geen beta's, een beta krijgt alles
+    $zip = { param($v) [pscustomobject]@{ name = "PlaylistFlac-$v.zip"; browser_download_url = "https://x/$v.zip" } }
+    $rels = @(
+        [pscustomobject]@{ tag_name = 'v2.1.0-beta'; prerelease = $true; draft = $false; assets = @(& $zip '2.1.0-beta') }
+        [pscustomobject]@{ tag_name = 'v2.0.1'; prerelease = $false; draft = $false; assets = @(& $zip '2.0.1') }
+        [pscustomobject]@{ tag_name = 'v2.0.0'; prerelease = $false; draft = $false; assets = @(& $zip '2.0.0') }
+        [pscustomobject]@{ tag_name = 'v3.0.0'; prerelease = $false; draft = $true; assets = @(& $zip '3.0.0') })
+    Check 'update gewoon -> gewoon' (Select-LatestRelease $rels '2.0.0').Version '2.0.1'
+    Check 'update beta -> beta' (Select-LatestRelease $rels '1.7.2-beta').Version '2.1.0-beta'
 
     # rondleiding: onthouden, niet dubbel, rare namen weigeren, terugzetten
     Check 'rondleiding leeg' (@((Read-Rondleiding).seen).Count) 0
@@ -221,6 +230,19 @@ if ($ZonderServer) {
         Start-Sleep -Milliseconds 300
         Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
     }
+}
+
+# --- de Python-analyse (alleen als die geinstalleerd is: numpy, librosa enz.) ---
+$anaPy = @((Join-Path $Project 'data\analyse\venv\Scripts\python.exe'), (Join-Path $Project 'data/analyse/venv/bin/python')) |
+    Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if ($anaPy) {
+    $env:PYTHONIOENCODING = 'utf-8'
+    $out = @(& $anaPy -I -W ignore (Join-Path $PSScriptRoot 'test_analyse.py') 2>$null)
+    $last = "$($out | Select-Object -Last 1)"
+    Check 'analyse.py (tests\test_analyse.py)' ($last -match '^ok \d+$') $true
+    if ($last -notmatch '^ok') { Write-Host "  $last" -ForegroundColor Red }
+} else {
+    Write-Host 'Python-analyse overgeslagen: niet geinstalleerd (data\analyse\venv).' -ForegroundColor Yellow
 }
 
 $color = if ($script:Fails) { 'Red' } else { 'Green' }
