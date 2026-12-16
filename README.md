@@ -2,7 +2,7 @@
 
 **English** | [Nederlands](README.nl.md)
 
-Version 1.6.1-beta
+Version 1.6.2-beta
 
 Your Spotify playlists as folders of FLAC files (or mp3 320), downloaded
 through Soulseek.
@@ -18,6 +18,16 @@ they're waiting for you next time.
 The interface is in English and Dutch. By default it follows your browser's
 language; you can change it with the flag at the top left, next to the gear
 icon.
+
+## New in 1.6.2-beta
+
+- **Load point where the track starts**: the first cue is now on the grid bar
+  line where the track becomes audible, also in an intro without a beat (it
+  used to be the bar where the beat starts). Tracks analysed before get the new
+  load point without a full re-analysis; to send it to Traktor, use *Whole
+  playlist to Traktor*.
+- **No re-analysis after restoring a backup**: a USB stick (FAT32) shifts file
+  times by up to 2 seconds; the analysis no longer treats that as a changed file.
 
 ## New in 1.6.1-beta
 
@@ -286,7 +296,7 @@ playlist ready for your DJ software, with:
 - **BPM and beatgrid.** BPM to 0.001, the grid on the attack of the beat. The
   grid marker sits on the first beat of a 32-beat phrase.
 - **Cues**, up to 8 hot cues:
-  - the load point, on the first bar where the music starts;
+  - the load point, on the bar line where the track becomes audible;
   - two breaks, where the bass drops out;
   - two drops, where the bass comes back;
   - mix-out points 64 and 32 beats before the end.

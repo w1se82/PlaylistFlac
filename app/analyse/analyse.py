@@ -338,6 +338,28 @@ def phrase_anchor(f, bpm, down0, model):
 
 # ---------------------------------------------------------------- cues
 
+def audible_start(y):
+    """Tijd (s) waarop de track hoorbaar begint: het eerste stuk van 35 ms dat niet meer
+    stil is (40 dB onder het luide deel, en boven -60 dBFS). Een intro zonder beat telt mee."""
+    import librosa
+    db = 20 * np.log10(librosa.feature.rms(y=y, frame_length=2048, hop_length=HOP)[0] + 1e-10)
+    loud = db > max(np.percentile(db, 95) - 40, -60)
+    run = np.convolve(loud, np.ones(3, dtype=int), 'valid') == 3      # 3 frames achter elkaar
+    hit = np.flatnonzero(run)
+    return float(hit[0] * HOP / SR) if len(hit) else 0.0
+
+
+def load_beat(start, anchor, bpm):
+    """Laadpunt in beats t.o.v. de gridmarker: de maatstreep van de maat waarin de track
+    hoorbaar begint. Een aanzet tot 50 ms voor een maatstreep hoort bij de maat daarna.
+    Valt die maatstreep voor het begin van het bestand, dan de eerste beat erna."""
+    beat = 60 / bpm
+    x = int(np.floor((start + 0.05 - anchor) / (4 * beat))) * 4
+    if anchor + x * beat < -0.01:
+        x = int(np.ceil((-0.01 - anchor) / beat))
+    return x
+
+
 def bar_features(f, bpm, anchor):
     beat = 60 / bpm; bar = 4 * beat
     k0 = int(np.ceil(-anchor / bar))
@@ -357,8 +379,9 @@ def bar_features(f, bpm, anchor):
     return k0, np.array(kick), np.array(bass), np.array(high)
 
 
-def propose_cues(f, bpm, anchor):
-    """Cues als (soort, beat t.o.v. de gridmarker). Maximaal 8."""
+def propose_cues(f, bpm, anchor, start=None):
+    """Cues als (soort, beat t.o.v. de gridmarker). Maximaal 8. start: waar de track
+    hoorbaar begint (s); daar komt het laadpunt."""
     k0, kick, bass, high = bar_features(f, bpm, anchor)
     n = len(kick)
     if n < 24:
@@ -369,9 +392,12 @@ def propose_cues(f, bpm, anchor):
     act = np.where(active)[0]
     first, last = (act[0], act[-1]) if len(act) else (0, n - 1)
     cues = []
-    # laadpunt: de eerste maat waarin de muziek speelt, ook als die voor het frasebegin
-    # ligt (bv. 8 beats ervoor: de frases verspringen dan later in de track)
-    load = beat_of(first)
+    # speelt: de eerste maat waarin de muziek (bas + hoog) speelt, ook als die voor het
+    # frasebegin ligt (bv. 8 beats ervoor: de frases verspringen dan later in de track).
+    # Breaks en drops tellen ook vanaf daar.
+    play = beat_of(first)
+    # laadpunt: de maatstreep waar de track hoorbaar begint, ook in een intro zonder beat
+    load = min(play, load_beat(start, anchor, bpm)) if start is not None else play
     cues.append(('laad', load, 0))
     end = beat_of(last + 1)
     for back in (64, 32):
@@ -379,7 +405,7 @@ def propose_cues(f, bpm, anchor):
     cand = []
     for b in range(8, n - 8):        # bascontrast elke 16 beats, geteld vanaf het frasebegin en vanaf het laadpunt
         x = beat_of(b)
-        if (x % 16 and (x - load) % 16) or x <= load or x >= end - 64:
+        if (x % 16 and (x - play) % 16) or x <= play or x >= end - 64:
             continue
         cand.append((lb[b:b + 8].mean() - lb[b - 8:b].mean(), x))
     downs = sorted(c for c in cand if c[0] < -1.0)
@@ -932,7 +958,10 @@ def from_cache(cache, p, doen):
     e = cache.get(cache_key(p))
     if not e or e.get('versie') != CACHE_VERSIE or not doen <= set(e.get('doen', [])):
         return None
-    if {k: e.get(k) for k in ('size', 'mtime')} != file_stamp(p):
+    st = file_stamp(p)
+    # FAT32 (usb-stick) bewaart tijden per 2 seconden: na een backup terugzetten
+    # verschuift de tijd iets, terwijl het bestand hetzelfde is
+    if e.get('size') != st['size'] or abs((e.get('mtime') or 0) - st['mtime']) > 2.0:
         return None
     r = dict(e['row'], path=p)
     r['cues'] = [tuple(c) for c in r.get('cues', [])]
@@ -951,6 +980,25 @@ def from_cache(cache, p, doen):
 def to_cache(cache, p, r, doen):
     row = {k: v for k, v in r.items() if k != 'path'}
     cache[cache_key(p)] = dict(file_stamp(p), versie=CACHE_VERSIE, doen=sorted(doen), row=row)
+
+
+def fix_load(cache, p, r, start):
+    """Laadpunt van een eerder geanalyseerde track naar het hoorbare begin (start, in s op
+    de tijdlijn van Traktor). Alleen naar voren: een laadpunt dat al eerder lag blijft."""
+    e = cache.get(cache_key(p))
+    if not e or not e['row'].get('bpm') or e['row'].get('anchor') is None:
+        return
+    row = e['row']
+    beat = 60 / row['bpm']
+    cues = [tuple(c) for c in row.get('cues', [])]
+    t = row['anchor'] + load_beat(start, row['anchor'], row['bpm']) * beat
+    old = [c[1] for c in cues if c[0] == 'laad']
+    if old and t < min(old) - 0.01:
+        cues = [c for c in cues if c[0] != 'laad' and abs(c[1] - t) >= 4 * beat - 0.01] + [('laad', t)]
+        cues.sort(key=lambda c: c[1])
+    row['cues'] = [list(c) for c in cues]
+    row['start'] = start
+    r['cues'] = cues; r['start'] = start
 
 
 def seed_cache(cache, nml, rapport):
@@ -1042,6 +1090,15 @@ def main():
         r = dict(path=p)
         try:
             old = from_cache(cache, p, doen) if (a.cache and not a.opnieuw) else None
+            if old is not None and 'cues' in doen and old.get('cues') and old.get('start') is None:
+                # van voor 1.6.2: alleen het laadpunt naar het hoorbare begin verplaatsen
+                if librosa is None:
+                    import librosa
+                y, _ = librosa.load(p, sr=SR, mono=True)
+                fix_load(cache, p, old, audible_start(y) + (old.get('mp3_ms') or 0) / 1000)
+                del y
+                if a.cache:
+                    save_cache(a.cache, cache)
             if old is not None:
                 old['_bewaard'] = True
                 rows.append(old)
@@ -1069,7 +1126,10 @@ def main():
                     off = mp3_offset(p)              # onze tijdlijn -> die van Traktor
                     r.update(bpm=bpm, anchor=anchor + off, zeker=zeker, mp3_ms=off * 1000)
                     if 'cues' in doen:
-                        r['cues'] = [(kind, anchor + off + x * 60 / bpm) for kind, x, _ in propose_cues(f, bpm, anchor)]
+                        start = audible_start(y)
+                        r['start'] = start + off
+                        r['cues'] = [(kind, anchor + off + x * 60 / bpm)
+                                     for kind, x, _ in propose_cues(f, bpm, anchor, start)]
                 if key is None and 'keyschatting' in doen:
                     key = key_estimate(f); r['key_bron'] = 'geschat'
                 if 'energie' in doen and not r['energy']:

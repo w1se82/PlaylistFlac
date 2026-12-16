@@ -2,7 +2,7 @@
 
 [English](README.md) | **Nederlands**
 
-Versie 1.6.1-beta
+Versie 1.6.2-beta
 
 Je Spotify-playlists als mappen met FLAC-bestanden (of mp3 320), gedownload
 via Soulseek.
@@ -14,6 +14,17 @@ alleen de korte radio-versie. Komen er nummers bij op de playlist, dan staan ze
 de volgende keer klaar.
 
 ![PlaylistFlac: per nummer de versies, met een lengtebalk en de Spotify-lengte als cyaan streep](docs/screenshot.png)
+
+## Nieuw in 1.6.2-beta
+
+- **Laadpunt waar de track begint**: de eerste cue staat nu op de maatstreep
+  van het grid waar de track hoorbaar wordt, ook in een intro zonder beat
+  (eerst was dat de maat waar de beat begint). Eerder geanalyseerde tracks
+  krijgen het nieuwe laadpunt zonder volledige heranalyse; naar Traktor gaat
+  het met *Hele playlist naar Traktor*.
+- **Geen heranalyse na een backup terugzetten**: een usb-stick (FAT32)
+  verschuift de tijd van bestanden tot 2 seconden; de analyse ziet dat niet
+  meer als een gewijzigd bestand.
 
 ## Nieuw in 1.6.1-beta
 
@@ -369,7 +380,7 @@ die playlist klaar voor je DJ-software, met:
 - **BPM en beatgrid.** De BPM tot op 0,001, het grid op de aanslag van de
   beat. De gridmarker staat op de eerste beat van een frase van 32 beats.
 - **Cues**, maximaal 8 hot cues:
-  - het laadpunt, op de eerste maat waarin de muziek begint;
+  - het laadpunt, op de maatstreep waar de track hoorbaar begint;
   - twee breaks, waar de bas wegvalt;
   - twee drops, waar de bas terugkomt;
   - uitmixen 64 en 32 beats voor het einde.
