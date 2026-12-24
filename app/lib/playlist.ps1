@@ -230,6 +230,7 @@ function Sync-WithChoice($tracks, $key, $outDir) {
     for ($i = 0; $i -lt $pending.Count; $i++) {
         $t = $pending[$i]
         $groups = @(Group-Versions $allResults[$i] $t)
+        if ((Get-PlaylistPref $key) -eq 'origineel') { $groups = @(Sort-Original $groups $t) }
         Say ''
         Say ("   [{0}/{1}] {2} - {3}   (Spotify {4})" -f ($i + 1), $pending.Count, $t.Artist, $t.Title, (Format-Length $t.Length)) White
         if (-not $groups.Count) {

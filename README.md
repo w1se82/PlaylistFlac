@@ -27,6 +27,10 @@ icon.
   and marked *already on disk*; choose another one and only that one is
   downloaded. An mp3 and a FLAC of the same version count as the same. Old
   files stay where they are, and *Keep the old one* undoes it.
+- **DJ versions or the original, per playlist.** Set *Recommend* at the top of
+  a pop playlist to *Original, as on Spotify*: it ticks the version whose
+  length matches Spotify, not an Extended Mix, remix or live version. If the
+  track on Spotify is itself a remix, it goes for that one.
 - **Check cover art** in the analysis screen: looks for covers (Deezer, or else
   iTunes) for tracks that have none. You choose which ones go in; only then
   are those files changed, after a copy to `data\cover-backup`.

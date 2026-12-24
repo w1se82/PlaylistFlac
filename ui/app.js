@@ -190,6 +190,26 @@ $("#lists").addEventListener("click", (e) => {
 
 /* ---------- playlist laden ---------- */
 
+// wat er vanzelf aangevinkt staat: wat je al hebt, anders de aanrader
+function defaultSel(t) {
+  const disk = t.groups.filter((g) => g.disk).map((g) => g.label);
+  return new Set(disk.length ? disk : [t.groups[0].label]);
+}
+
+// andere soort aanrader voor deze playlist; wat je zelf hebt aangevinkt blijft staan
+$("#main").addEventListener("change", async (e) => {
+  if (e.target.id !== "pl-soort") return;
+  const v = S.view;
+  try {
+    await api("/api/playlist/soort", { index: v.index, soort: e.target.value });
+    for (const x of v.tracks) {
+      if (x.status !== "kiezen" || !S.sel[x.uri]) continue;
+      if ([...S.sel[x.uri]].sort().join("|") === [...defaultSel(x)].sort().join("|")) delete S.sel[x.uri];
+    }
+    await openPlaylist(v.index);
+  } catch (err) { alert(err.message); }
+});
+
 async function openPlaylist(i, refresh = false) {
   if (S.view) S.selByKey[S.view.key] = S.sel;
   S.current = i;
@@ -211,10 +231,7 @@ async function openPlaylist(i, refresh = false) {
   S.sel = S.selByKey[S.view.key] || {};
   // standaard staat de aanrader aangevinkt, of bij opnieuw kiezen wat je al hebt
   for (const t of S.view.tracks) {
-    if (t.status === "kiezen" && !S.sel[t.uri]) {
-      const disk = t.groups.filter((g) => g.disk).map((g) => g.label);
-      S.sel[t.uri] = new Set(disk.length ? disk : [t.groups[0].label]);
-    }
+    if (t.status === "kiezen" && !S.sel[t.uri]) S.sel[t.uri] = defaultSel(t);
     if (t.status !== "kiezen") delete S.sel[t.uri];
   }
   renderRail();
@@ -248,6 +265,9 @@ function render() {
         ${stat(c.nietgevonden, "niet gevonden")}${stat(c.overgeslagen, "overgeslagen")}<span id="ana-stat"></span>
       </div>
       ${limitNotice(v)}
+      <label class="soort"><span>${t("Aanrader")}</span><select id="pl-soort">
+        <option value="dj">${t("Dj-versies (extended eerst)")}</option>
+        <option value="origineel" ${v.soort === "origineel" ? "selected" : ""}>${t("Origineel, zoals op Spotify")}</option></select></label>
       <div class="actions">
         ${c.zoeken ? `<button class="btn primary" data-act="search-new">${t(busy ? "In de wachtrij: zoek {n}" : "Zoek {n} op Soulseek", { n: plural(c.zoeken, "nieuw nummer", "nieuwe nummers") })}</button>` : ""}
         <button class="btn" data-act="ana-open">${t("Analyseren")}</button>

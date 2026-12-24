@@ -89,7 +89,8 @@
     if (!l) throw new Error("Die playlist bestaat niet (meer).");
     return {
       index: i, key: `demo${i}`, name: l.name, cover: l.cover, src: l.src, outDir: `C:\\Users\\demo\\Music\\${l.name}`,
-      limited: false, fromApi: false, note: null, counts: counts(l), tracks: l.tracks, outDirFiles: 0, analyse: null,
+      limited: false, fromApi: false, note: null, counts: counts(l), soort: l.soort || "dj",
+      tracks: l.tracks.map((t) => l.soort === "origineel" ? { ...t, groups: [...t.groups].sort((a, b) => Math.abs(a.length - t.length) - Math.abs(b.length - t.length)) } : t), outDirFiles: 0, analyse: null,
       anaDoen: stand(l),
     };
   };
@@ -189,6 +190,7 @@
       });
       return { ok: true };
     },
+    "POST /api/playlist/soort": (b) => { lists[+b.index].soort = b.soort; return { ok: true }; },
     "POST /api/choice": (b) => {
       for (const t of lists[+b.index].tracks.filter((x) => x.uri === b.uri || (b.uris || []).includes(x.uri))) {
         if (b.action === "overslaan") { t.status = "overgeslagen"; t.had = false; }

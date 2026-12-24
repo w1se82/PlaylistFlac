@@ -68,9 +68,11 @@ function Run-Task($taskFile) {
             for ($i = 0; $i -lt $tracks.Count; $i++) {
                 # gaat er bij een nummer iets mis, dan niet de hele zoekronde weggooien
                 try {
-                    $groups = @(Group-Versions $all[$i] $tracks[$i] | Select-Object -First 12 | ForEach-Object {
+                    $groups = @(Group-Versions $all[$i] $tracks[$i])
+                    # de bovenste 12, en het gewone nummer altijd (voor wie het origineel wil)
+                    $groups = @(@($groups | Select-Object -First 12) + @($groups | Select-Object -Skip 12 | Where-Object { -not $_.Label }) | ForEach-Object {
                         @{ label = $_.Label; display = $_.Display; length = $_.Length; sources = $_.Sources
-                           free = $_.Free; quality = $_.Quality; score = $_.Score; candidates = @($_.Candidates)
+                           free = $_.Free; quality = $_.Quality; score = $_.Score; candidates = @($_.Candidates); near = @($_.Near)
                            example = Get-RemoteName $_.Candidates[0].f }
                     })
                 } catch {
@@ -86,11 +88,14 @@ function Run-Task($taskFile) {
             Update-Task @{ state = 'klaar'; message = $msg } -Force
         } else {
             $results = Read-Results $info.Key
+            $pref = Get-PlaylistPref $info.Key
             $picks = @(foreach ($pk in $task.picks) {
                 $t = $byUri[$pk.uri]
                 $r = $results[$pk.uri]
                 if (-not $t -or -not $r) { continue }
-                $g = @($r.groups) | Where-Object { $_.label -eq $pk.label } | Select-Object -First 1
+                $all = @($r.groups | Where-Object { $_ })
+                if ($pref -eq 'origineel') { $all = @(Sort-Original $all $t) }
+                $g = $all | Where-Object { $_.label -eq $pk.label } | Select-Object -First 1
                 if (-not $g) { continue }
                 $suffix = if ($g.label) { " ($($g.display))" } else { '' }
                 @{ Track = $t; Group = $g; Candidates = @($g.candidates); File = $null

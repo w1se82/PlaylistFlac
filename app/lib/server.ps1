@@ -127,6 +127,7 @@ function Get-PlaylistView([int]$i, [switch]$Refresh) {
     $choices = Read-Choices (Join-Path $StatusDir "$($info.Key).keuzes.json")
     $indexDone = Read-IndexDone (Join-Path $StatusDir "$($info.Key).index.csv")
     $results = Read-Results $info.Key
+    $pref = Get-PlaylistPref $info.Key
     $outDir = Join-Path $MusicDir (Safe-FileName $info.Name)
     $folder = Get-FolderIndex $outDir
     $queued = Get-QueuedUris $cfg['playlists'][$i].Source
@@ -153,7 +154,9 @@ function Get-PlaylistView([int]$i, [switch]$Refresh) {
             # staat in de wachtrij (of is nu bezig): zoeken of downloaden
             $o.status = 'wachtrij'; $o.versie = $queued[$t.Uri]
         } elseif ($results[$t.Uri]) {
-            $groups = @($results[$t.Uri].groups | Where-Object { $_ } | ForEach-Object {
+            $groups = @($results[$t.Uri].groups | Where-Object { $_ })
+            if ($pref -eq 'origineel') { $groups = @(Sort-Original $groups $t) }
+            $groups = @($groups | ForEach-Object {
                 [ordered]@{ label = $_.label; display = $_.display; length = $_.length; sources = $_.sources
                             free = $_.free; quality = $_.quality; score = $_.score; example = $_.example }
             })
@@ -181,7 +184,7 @@ function Get-PlaylistView([int]$i, [switch]$Refresh) {
         index = $i; key = $info.Key; name = $info.Name; cover = $info.Cover; src = $cfg['playlists'][$i].Source
         outDir = (Join-Path $MusicDir (Safe-FileName $info.Name))
         limited = [bool]($info.Spotify -and -not $info.Full -and $info.Tracks.Count -ge 100)
-        fromApi = [bool]$info.Full
+        fromApi = [bool]$info.Full; soort = $pref
         note = $info.Note
         counts = $counts; tracks = $tracks; outDirFiles = $folder.Files.Count
         analyse = (Read-AnalyseRapport $info.Name)
@@ -353,6 +356,13 @@ function Handle-Request($ctx, $port) {
             $b = Read-Body $ctx
             $hit = @($script:Queue | Where-Object { $_.id -eq [int]$b.id })
             foreach ($h in $hit) { $script:Queue.Remove($h) }
+            Send-Json $ctx @{ ok = $true }
+        }
+        'POST /api/playlist/soort' {
+            # dj-versies of het origineel als aanrader, voor deze playlist
+            $b = Read-Body $ctx
+            [void](Load-Config)
+            Set-PlaylistPref (Get-PlaylistInfo ([int]$b.index)).Key "$($b.soort)"
             Send-Json $ctx @{ ok = $true }
         }
         'POST /api/choice' {

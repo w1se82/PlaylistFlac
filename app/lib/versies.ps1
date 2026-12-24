@@ -123,7 +123,9 @@ function Group-Versions($results, $track) {
         foreach ($r in $groups[''].Results) {
             $len = $r.File.Length
             $target = if ($len) {
-                $named | Where-Object { $_.Len -and [math]::Abs($_.Len - $len) -le 3 } |
+                # zo lang als op Spotify: dan is het het nummer zelf, niet toevallig een even lange remix
+                $self = -not $ownWords.Count -and $track.Length -and [math]::Abs($track.Length - $len) -le 3
+                $named | Where-Object { $_.Len -and [math]::Abs($_.Len - $len) -le 3 -and -not ($self -and $_.G.Label -match $OtherSongWords) } |
                     Sort-Object { $_.G.Results.Count } -Descending | Select-Object -First 1
             }
             if ($target) { [void]$target.G.Results.Add($r) } else { [void]$keep.Add($r) }
@@ -163,6 +165,17 @@ function Group-Versions($results, $track) {
                 free = [bool]$r.User.HasFreeUploadSlot; speed = [double]$r.User.UploadSpeed; order = $order
             }
         }
+        # dezelfde bronnen, maar alleen bestanden zo lang als op Spotify (voor Sort-Original)
+        $near = @(); $seenNear = @{}
+        if ($track.Length) {
+            $near = @(foreach ($r in $g.Results) {
+                $len = $r.File.Length
+                if (-not $len -or [math]::Abs($len - $track.Length) -gt 3 -or $seenNear[$r.User.Username]) { continue }
+                $seenNear[$r.User.Username] = $true
+                [pscustomobject]@{ u = $r.User.Username; f = $r.File.Filename; size = $r.File.Size; len = $len
+                                   free = [bool]$r.User.HasFreeUploadSlot; speed = [double]$r.User.UploadSpeed }
+            }) | Sort-Object @{ e = 'free'; Descending = $true }, @{ e = 'speed'; Descending = $true } | Select-Object -First 8
+        }
         $freeCount = @($cands | Where-Object { $_.free }).Count
         $cands = @($cands | Sort-Object @{ e = 'free'; Descending = $true }, @{ e = 'speed'; Descending = $true }, order |
             Select-Object -First 8)
@@ -176,7 +189,60 @@ function Group-Versions($results, $track) {
             Score   = $score
             Rank    = $g.Rank
             Candidates = $cands
+            Near = @($near)
         }
     }
     return @($out | Sort-Object @{ e = 'Score'; Descending = $true }, @{ e = 'Free'; Descending = $true }, @{ e = 'Sources'; Descending = $true }, Rank)
+}
+
+# --- voorkeur per playlist: dj-versies of het origineel ---------------------
+#
+# Standaard 'dj': de volgorde van Group-Versions (voorkeur-versie uit de instellingen).
+# 'origineel' (pop): de versie zoals op Spotify bovenaan. Staat in status\<key>.voorkeur.txt.
+
+function Get-PlaylistPref($key) {
+    $path = Join-Path $StatusDir "$key.voorkeur.txt"
+    if ((Test-Path -LiteralPath $path) -and [IO.File]::ReadAllText($path).Trim() -eq 'origineel') { return 'origineel' }
+    return 'dj'
+}
+
+function Set-PlaylistPref($key, $soort) {
+    $path = Join-Path $StatusDir "$key.voorkeur.txt"
+    if ($soort -eq 'origineel') { [IO.File]::WriteAllText($path, 'origineel') }
+    elseif (Test-Path -LiteralPath $path) { [IO.File]::Delete($path) }
+}
+
+# woorden die niet zeggen dat het van iemand anders is ("Album Version", "2011 Remaster")
+$PlainWords = 'album|single|main|lp|full|length|explicit|clean|mono|stereo|digital|deluxe|edition|video|7|12|inch|of|van|de'
+
+# Zet de versie zoals op Spotify bovenaan: eerst wat hetzelfde nummer is (geen remix of
+# live, tenzij Spotify die zelf heeft), dan wat qua lengte het dichtst bij zit. Bij gelijke
+# lengte wint een bestand zonder aanduiding. Heeft een versie bestanden van precies die
+# lengte, dan worden alleen die gedownload. Werkt op Group-Versions en op bewaarde resultaten.
+function Sort-Original($groups, $track) {
+    $own = @((Norm (Split-Title $track.Title).Version) -split ' ' | Where-Object { $_ -and $_ -notmatch "^($GenericWords)$" })
+    $out = foreach ($g in $groups) {
+        if (-not $g) { continue }
+        $words = @("$($g.label)" -split ' ' | Where-Object { $_ })
+        $other = @($words | Where-Object { $_ -notin $own -and ($_ -notmatch "^($GenericWords|$PlainWords)$" -or $_ -match $OtherSongWords -or $_ -eq 'dub') }).Count
+        if ($own.Count) {
+            # Spotify heeft zelf een remix of live-versie: die moet het zijn
+            $missing = @($own | Where-Object { $_ -notin $words }).Count
+            $wrong = [int]($missing -gt 0)
+        } else { $wrong = [int]($other -gt 0) }
+        $n = [ordered]@{
+            label = $g.label; display = $g.display; length = $g.length; sources = $g.sources; free = $g.free
+            quality = $g.quality; score = $g.score; example = $g.example; candidates = @($g.candidates)
+        }
+        $near = @($g.near | Where-Object { $_ })
+        if ($near.Count) {
+            $n.candidates = $near; $n.length = $near[0].len; $n.sources = $near.Count
+            $n.free = @($near | Where-Object { $_.free }).Count; $n.example = Get-RemoteName $near[0].f
+        }
+        $diff = if ($track.Length -and $n.length) { [math]::Abs($n.length - $track.Length) } else { 9999 }
+        if ($diff -le 3) { $diff = 0 }
+        $kind = if (-not $g.label) { 0 } elseif ($g.label -match '\b(original|radio|album|single)\b') { 1 } elseif ($g.label -match '\b(extended|club)\b') { 3 } else { 2 }
+        [pscustomobject]@{ G = [pscustomobject]$n; Wrong = $wrong; Diff = $diff; Kind = $kind; Free = $n.free; Sources = $n.sources }
+    }
+    return @($out | Sort-Object Wrong, Diff, Kind, @{ e = 'Free'; Descending = $true }, @{ e = 'Sources'; Descending = $true } | ForEach-Object { $_.G })
 }

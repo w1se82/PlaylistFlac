@@ -23,6 +23,10 @@ de volgende keer klaar.
   aangevinkt met *al op schijf*; kies je een andere, dan wordt alleen die
   gedownload. Mp3 en FLAC van dezelfde versie tellen als hetzelfde. Oude
   bestanden blijven staan, en met *Oude houden* draai je het terug.
+- **Dj-versies of het origineel, per playlist.** Zet *Aanrader* bovenaan een
+  popplaylist op *Origineel, zoals op Spotify*: dan staat de versie aangevinkt
+  die qua lengte bij Spotify past, en geen Extended Mix, remix of live-versie.
+  Is het nummer op Spotify zelf een remix, dan zoekt hij die.
 - **Check coverart** in het analysescherm: zoekt covers (Deezer, anders iTunes)
   voor tracks die er geen hebben. Jij kiest welke erin komen; pas dan worden
   die bestanden aangepast, met eerst een kopie in `data\cover-backup`.

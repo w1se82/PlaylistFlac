@@ -133,6 +133,24 @@ try {
     $r = Read-Rondleiding
     Check 'rondleiding reset' "$(@($r.seen).Count) $($r.off)" '0 False'
 
+    # dj-versies of het origineel
+    $script:Prefs = @('extended', 'original', 'club')
+    $mk = { param($u, $f, $len) [pscustomobject]@{ User = [pscustomobject]@{ Username = $u; HasFreeUploadSlot = $true; UploadSpeed = 9 }
+        File = [pscustomobject]@{ Filename = "m\$f"; Length = $len; Size = 1; BitDepth = 16; SampleRate = 44100 } } }
+    $pop = @{ Uri = 'p'; Artist = 'Zus'; Title = 'Lied'; Length = 200 }
+    $res = @((& $mk 'a' 'Zus - Lied.flac' 330), (& $mk 'b' 'Zus - Lied.flac' 201), (& $mk 'c' 'Zus - Lied (Extended Mix).flac' 300),
+             (& $mk 'd' 'Zus - Lied (Jan Remix).flac' 200), (& $mk 'e' 'Zus - Lied (Live).flac' 200), (& $mk 'g' 'Zus - Lied.flac' 330))
+    $dj = @(Group-Versions $res $pop)
+    Check 'aanrader dj' $dj[0].Label 'extended mix'
+    # via JSON, zoals de bewaarde zoekresultaten
+    $org = @(Sort-Original @(($dj | ConvertTo-Json -Depth 6 | ConvertFrom-Json) | ForEach-Object { $_ }) $pop)
+    Check 'aanrader origineel' "[$($org[0].label)] $($org[0].length) $(@($org[0].candidates | ForEach-Object { $_.u }) -join ',')" '[] 201 b'
+    Check 'origineel: extended voor remix en live' "$($org[1].label) $($org.Count)" 'extended mix 4'
+    $rmx = @{ Uri = 'r'; Artist = 'Zus'; Title = 'Lied - Jan Remix'; Length = 200 }
+    Check 'origineel: Spotify heeft de remix' (Sort-Original (Group-Versions $res $rmx) $rmx)[0].label 'jan remix'
+    Set-PlaylistPref 'preftest' 'origineel'; $p1 = Get-PlaylistPref 'preftest'; Set-PlaylistPref 'preftest' 'dj'
+    Check 'soort per playlist bewaard' "$p1 $(Get-PlaylistPref 'preftest')" 'origineel dj'
+
     # opnieuw kiezen en toch de oude houden (via het bestand, zoals in het echt)
     $chPath = Join-Path $StatusDir 'keuzetest.keuzes.json'
     $tr1 = @{ Uri = 'u1'; Artist = 'A'; Title = 'Een' }; $tr2 = @{ Uri = 'u2'; Artist = 'B'; Title = 'Twee' }
