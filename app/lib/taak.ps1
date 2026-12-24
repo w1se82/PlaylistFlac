@@ -39,6 +39,7 @@ function Run-Task($taskFile) {
         if ($task.type -eq 'installeren') { Run-AnalyseInstall; return }
         if ($task.type -eq 'analyseren') { Run-Analyse $task; return }
         if ($task.type -eq 'wav') { Run-RekordboxWav; return }
+        if ($task.type -eq 'covers') { Run-Covers $task; return }
         $err = Load-Config
         if ($err) { throw $err }
         if (-not (Test-Path $Exe)) {

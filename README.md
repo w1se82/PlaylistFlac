@@ -2,7 +2,7 @@
 
 **English** | [Nederlands](README.nl.md)
 
-Version 2.0.0
+Version 2.1.0
 
 Your Spotify playlists as folders of FLAC files (or mp3 320), downloaded
 through Soulseek.
@@ -18,6 +18,18 @@ they're waiting for you next time.
 The interface is in English and Dutch. By default it follows your browser's
 language; you can change it with the flag at the top left, next to the gear
 icon.
+
+## New in 2.1.0
+
+- **Choose everything again**: a button at the top of the playlist that lets
+  you choose again for everything you've downloaded, and searches right away.
+- **What's already on disk isn't downloaded again.** Those versions are ticked
+  and marked *already on disk*; choose another one and only that one is
+  downloaded. An mp3 and a FLAC of the same version count as the same. Old
+  files stay where they are, and *Keep the old one* undoes it.
+- **Check cover art** in the analysis screen: looks for covers (Deezer, or else
+  iTunes) for tracks that have none. You choose which ones go in; only then
+  are those files changed, after a copy to `data\cover-backup`.
 
 ## New in 2.0.0: the first release
 
@@ -269,7 +281,10 @@ Differences from Windows:
   and what fails (and why).
 - **Skip**: no longer asked about. You can bring it back under *Skipped*.
 - **Choose again** (under *Downloaded*): want a different version after all?
-  This puts the track back in the list.
+  This puts the track back in the list. *Choose everything again* at the top
+  does that for everything you've downloaded and searches again right away.
+  Versions already on disk are ticked and won't be downloaded again. *Keep the
+  old one* undoes it. Old files are never deleted.
 
 ### Which version is recommended?
 

@@ -48,7 +48,7 @@ function Add-ToQueue($task) {
     $task.id = $script:QueueId
     $task.src = $pl.Source
     $task.name = if ($pl.Name) { $pl.Name } elseif ($c) { $c.Info.Name } else { 'playlist' }
-    $task.count = if ($task.type -eq 'downloaden') { @($task.picks).Count } elseif ($task.type -eq 'analyseren') { 0 } else { @($task.uris).Count }
+    $task.count = if ($task.type -eq 'downloaden') { @($task.picks).Count } elseif ($task.type -in 'analyseren', 'covers') { 0 } else { @($task.uris).Count }
     [void]$script:Queue.Add($task)
     Pump-Queue
 }
@@ -137,7 +137,7 @@ function Get-PlaylistView([int]$i, [switch]$Refresh) {
         $o = [ordered]@{
             uri = $t.Uri; artist = $t.Artist; artists = $t.Artists; title = $t.Title; base = $split.Base
             version = $split.Version; length = $t.Length; preview = $t.Preview; status = ''; versie = ''; bestand = ''
-            groups = @()
+            groups = @(); had = $false
         }
         # 'opnieuw' = de gebruiker wil opnieuw kiezen; dan telt wat in de map staat niet
         $inFolder = if (-not $c) { Find-InFolder $t $folder }
@@ -157,9 +157,22 @@ function Get-PlaylistView([int]$i, [switch]$Refresh) {
                 [ordered]@{ label = $_.label; display = $_.display; length = $_.length; sources = $_.sources
                             free = $_.free; quality = $_.quality; score = $_.score; example = $_.example }
             })
+            if ($groups.Count -and $c -and $c.status -eq 'opnieuw') {
+                # wat al op schijf staat herkenbaar maken; vond het zoeken die versie niet, dan onderaan erbij
+                $disk = Get-DiskVersions $t $c $folder
+                foreach ($g in $groups) { if ($disk["$($g.label)"]) { $g.disk = $disk["$($g.label)"]; $disk.Remove("$($g.label)") } }
+                foreach ($k in @($disk.Keys | Sort-Object)) {
+                    $groups += [ordered]@{ label = $k; display = (Get-LabelDisplay $k); length = 0; sources = 0; free = 0
+                                           quality = (Get-RemoteExt $disk[$k]).TrimStart('.').ToUpper(); score = 0; example = $disk[$k]; disk = $disk[$k] }
+                }
+            }
             if ($groups.Count) { $o.status = 'kiezen'; $o.groups = $groups } else { $o.status = 'nietgevonden' }
         } else {
             $o.status = 'zoeken'
+        }
+        # opnieuw aan het kiezen, maar de oude versie is er nog: dan kan hij terug
+        if ($c -and $c.status -eq 'opnieuw') {
+            $o.had = [bool]($c.vorige -or $indexDone["$($t.Artist)|$($t.Title)".ToLower()] -or (Find-InFolder $t $folder))
         }
         $counts[$o.status]++
         $o
@@ -330,7 +343,10 @@ function Handle-Request($ctx, $port) {
         }
         'POST /api/download' {
             $b = Read-Body $ctx
-            Add-ToQueue @{ type = 'downloaden'; index = [int]$b.index; picks = @($b.picks) }
+            [void](Load-Config)
+            $info = Get-PlaylistInfo ([int]$b.index)
+            $picks = @(Skip-DiskPicks @($b.picks) $info.Tracks (Join-Path $MusicDir (Safe-FileName $info.Name)) (Join-Path $StatusDir "$($info.Key).keuzes.json"))
+            if ($picks.Count) { Add-ToQueue @{ type = 'downloaden'; index = [int]$b.index; picks = $picks } }
             Send-Json $ctx @{ ok = $true }
         }
         'POST /api/queue/remove' {
@@ -345,13 +361,10 @@ function Handle-Request($ctx, $port) {
             $info = Get-PlaylistInfo ([int]$b.index)
             $path = Join-Path $StatusDir "$($info.Key).keuzes.json"
             $choices = Read-Choices $path
-            $t = $info.Tracks | Where-Object { $_.Uri -eq $b.uri } | Select-Object -First 1
-            if ($b.action -eq 'overslaan') {
-                $choices[$b.uri] = @{ status = 'overgeslagen'; titel = "$($t.Artist) - $($t.Title)" }
-            } else {
-                # terug naar "nog kiezen", ook als er al een versie in de map staat
-                $choices[$b.uri] = @{ status = 'opnieuw'; titel = "$($t.Artist) - $($t.Title)" }
-            }
+            # een nummer (uri) of een hele reeks tegelijk (uris)
+            $want = @{}
+            foreach ($u in (@($b.uri) + @($b.uris))) { if ($u) { $want[$u] = $true } }
+            foreach ($t in $info.Tracks) { if ($want[$t.Uri]) { Set-Choice $choices $t $b.action } }
             Save-Choices $choices $path
             Send-Json $ctx @{ ok = $true }
         }
@@ -372,6 +385,28 @@ function Handle-Request($ctx, $port) {
             # duurt minuten (omzetten), dus via de wachtrij
             Add-ToQueue @{ type = 'wav' }
             Send-Json $ctx @{ ok = $true; running = (Task-Running) }
+        }
+        'POST /api/covers/check' {
+            # per playlist: tracks zonder cover zoeken en voorstellen ophalen (leest alleen)
+            $b = Read-Body $ctx
+            $indexes = @($b.indexes)
+            if (-not $indexes.Count) { throw (L 'Kies minstens een playlist.' 'Choose at least one playlist.') }
+            foreach ($i in $indexes) { Add-ToQueue @{ type = 'covers'; mode = 'check'; index = [int]$i } }
+            Send-Json $ctx @{ ok = $true; running = (Task-Running) }
+        }
+        'POST /api/covers/add' {
+            # de gekozen voorstellen in de bestanden zetten: alleen op deze klik
+            $b = Read-Body $ctx
+            $imgs = @($b.imgs | Where-Object { "$_" -match '^\d{3}\.jpg$' })
+            if (-not $imgs.Count) { throw (L 'Kies minstens een cover.' 'Choose at least one cover.') }
+            Add-ToQueue @{ type = 'covers'; mode = 'toevoegen'; index = [int]$b.index; imgs = $imgs }
+            Send-Json $ctx @{ ok = $true; running = (Task-Running) }
+        }
+        'GET /api/covers/overzicht' { Send-Json $ctx @{ playlists = @(Get-CoverOverzicht) } }
+        'GET /api/covers/img' {
+            $bytes = Get-CoverImage ([int]$q['i']) "$($q['f'])"
+            if ($bytes) { Send-Response $ctx 200 'image/jpeg' $bytes }
+            else { Send-Json $ctx @{ error = (L 'Onbekend adres.' 'Unknown address.') } 404 }
         }
         'GET /api/analyse/overzicht' { Send-Json $ctx @{ playlists = @(Get-AnalyseOverzicht) } }
         'POST /api/analyse/install' {

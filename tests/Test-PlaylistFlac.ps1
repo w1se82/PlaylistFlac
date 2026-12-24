@@ -133,6 +133,39 @@ try {
     $r = Read-Rondleiding
     Check 'rondleiding reset' "$(@($r.seen).Count) $($r.off)" '0 False'
 
+    # opnieuw kiezen en toch de oude houden (via het bestand, zoals in het echt)
+    $chPath = Join-Path $StatusDir 'keuzetest.keuzes.json'
+    $tr1 = @{ Uri = 'u1'; Artist = 'A'; Title = 'Een' }; $tr2 = @{ Uri = 'u2'; Artist = 'B'; Title = 'Twee' }
+    Save-Choices @{ u1 = @{ status = 'binnen'; versie = 'Extended Mix'; bestand = 'A - Een.flac' } } $chPath
+    $ch = Read-Choices $chPath
+    foreach ($x in $tr1, $tr2, $tr1) { Set-Choice $ch $x 'terug' }     # twee keer terug: 'vorige' blijft
+    Save-Choices $ch $chPath; $ch = Read-Choices $chPath
+    Check 'opnieuw kiezen' "$($ch.u1.status) $($ch.u1.vorige.bestand) / $($ch.u2.status) $([bool]$ch.u2.vorige)" 'opnieuw A - Een.flac / opnieuw False'
+    # tot de nieuwe binnen is staat de oude gewoon in de m3u8
+    $chDir = Join-Path $Tmp 'keuzemap'; New-Item -ItemType Directory -Force $chDir | Out-Null
+    foreach ($n in 'A - Een.flac', 'B - Twee.flac') { [IO.File]::WriteAllText((Join-Path $chDir $n), 'x') }
+    [void](Write-PlaylistM3u @{ Key = 'keuzetest'; Name = 'k'; Tracks = @($tr2, $tr1) } $chDir)
+    Check 'm3u8 bij opnieuw kiezen' ((@(Read-M3u (Join-Path $chDir 'k.m3u8')) | Split-Path -Leaf) -join ',') 'B - Twee.flac,A - Een.flac'
+    # wat al op schijf staat niet opnieuw downloaden, een andere versie wel
+    [IO.File]::WriteAllText((Join-Path $chDir 'B - Twee (Dub Mix).flac'), 'x')
+    $fi = Get-FolderIndex $chDir
+    $d1 = Get-DiskVersions $tr1 $ch.u1 $fi; $d2 = Get-DiskVersions $tr2 $ch.u2 $fi
+    Check 'op schijf: label uit de keuze' (@($d1.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ';') 'extended mix=A - Een.flac'
+    Check 'op schijf: label uit de naam' "$($d2.Count) $($d2['']) $($d2['dub mix'])" '2 B - Twee.flac B - Twee (Dub Mix).flac'
+    $skipPath = Join-Path $StatusDir 'skiptest.keuzes.json'; Copy-Item $chPath $skipPath
+    $pk = '[{"uri":"u1","label":"extended mix"},{"uri":"u1","label":"dub mix"},{"uri":"u2","label":""},{"uri":"u3","label":""}]' | ConvertFrom-Json
+    $left = @(Skip-DiskPicks $pk @($tr1, $tr2) $chDir $skipPath)
+    Check 'alleen nieuwe versies downloaden' (@($left | ForEach-Object { "$($_.uri):$($_.label)" }) -join ',') 'u1:dub mix,u3:'
+    $sk = Read-Choices $skipPath
+    Check 'op schijf telt als binnen' "$($sk.u1.status) $($sk.u1.versie) $($sk.u2.bestand)" 'binnen Extended Mix B - Twee.flac'
+    [IO.File]::Delete((Join-Path $chDir 'A - Een.flac'))
+    Check 'weggegooid telt niet als op schijf' (Get-DiskVersions $tr1 $ch.u1 (Get-FolderIndex $chDir)).Count 0
+    foreach ($x in $tr1, $tr2) { Set-Choice $ch $x 'houden' }
+    Save-Choices $ch $chPath; $ch = Read-Choices $chPath
+    Check 'oude houden' "$($ch.u1.status) $($ch.u1.versie) $($ch.Count)" 'binnen Extended Mix 1'
+    Set-Choice $ch $tr1 'houden'
+    Check 'houden zonder opnieuw doet niets' $ch.u1.status 'binnen'
+
     # bijwerken: bestanden vervangen, data\ en app\bin weigeren
     $new = Join-Path $Tmp 'nieuw'; $work = Join-Path $Tmp 'werk'
     New-Item -ItemType Directory -Force (Join-Path $new 'app\lib'), $work | Out-Null

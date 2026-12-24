@@ -209,9 +209,12 @@ async function openPlaylist(i, refresh = false) {
   if (p) { p.name = S.view.name; p.cover = S.view.cover; }
   S.counts[i] = S.view.counts.kiezen + S.view.counts.zoeken;
   S.sel = S.selByKey[S.view.key] || {};
-  // standaard staat de aanrader aangevinkt
+  // standaard staat de aanrader aangevinkt, of bij opnieuw kiezen wat je al hebt
   for (const t of S.view.tracks) {
-    if (t.status === "kiezen" && !S.sel[t.uri]) S.sel[t.uri] = new Set([t.groups[0].label]);
+    if (t.status === "kiezen" && !S.sel[t.uri]) {
+      const disk = t.groups.filter((g) => g.disk).map((g) => g.label);
+      S.sel[t.uri] = new Set(disk.length ? disk : [t.groups[0].label]);
+    }
     if (t.status !== "kiezen") delete S.sel[t.uri];
   }
   renderRail();
@@ -220,6 +223,10 @@ async function openPlaylist(i, refresh = false) {
 
 /* ---------- hoofdscherm ---------- */
 
+// nummers die je opnieuw kiest terwijl de oude versie er nog is (en die niet net bezig zijn)
+const hadTracks = (v) => v.tracks.filter((x) => x.had && x.status !== "wachtrij");
+const keepBtn = (x) => x.had ? `<button class="btn quiet" data-act="keep" data-uri="${esc(x.uri)}">${t("Oude houden")}</button>` : "";
+
 function render() {
   if (S.screen === "analyse") return renderAnaScreen();
   const v = S.view;
@@ -227,6 +234,7 @@ function render() {
   const c = v.counts;
   const busy = S.app.running;
   const by = (st) => v.tracks.filter((t) => t.status === st);
+  const had = hadTracks(v);
   const cover = v.cover ? `<img class="cover" src="${esc(v.cover)}" alt="">` : `<div class="cover"></div>`;
   const glow = v.cover ? `<img src="${esc(v.cover)}" alt="">` : "";
   const stat = (n, label, cls = "") => n ? `<span class="stat ${cls}"><b>${n}</b>${t(label)}</span>` : "";
@@ -244,6 +252,8 @@ function render() {
         ${c.zoeken ? `<button class="btn primary" data-act="search-new">${t(busy ? "In de wachtrij: zoek {n}" : "Zoek {n} op Soulseek", { n: plural(c.zoeken, "nieuw nummer", "nieuwe nummers") })}</button>` : ""}
         <button class="btn" data-act="ana-open">${t("Analyseren")}</button>
         <button class="btn" data-act="open">${t("Map openen")}</button>
+        ${c.binnen ? `<button class="btn quiet" data-act="redo-all">${t("Alles opnieuw kiezen")}</button>` : ""}
+        ${had.length ? `<button class="btn quiet" data-act="keep-all">${had.length === 1 ? t("Houd de versie die ik had") : t("Houd de {n} versies die ik had", { n: had.length })}</button>` : ""}
         <button class="btn quiet" data-act="refresh">${t("Opnieuw ophalen")}</button>
         <button class="btn quiet" data-act="remove">${t("Uit de lijst halen")}</button>
       </div>
@@ -274,7 +284,7 @@ function render() {
     html += `<section><h2>${t("Niet gevonden")} <span class="num">${niet.length}</span></h2>
       <p class="hint">${t("Op Soulseek komt en gaat het aanbod met wie er online is. Later opnieuw zoeken levert vaak nog wat op.")}</p>
       <div class="actions" style="margin-bottom:14px"><button class="btn" data-act="search-missing">${niet.length === 1 ? t("Dit nummer opnieuw zoeken") : t("Deze {n} opnieuw zoeken", { n: niet.length })}</button></div>
-      <div class="rows">${niet.map((x) => row(x, "", `<button class="btn quiet" data-act="skip" data-uri="${esc(x.uri)}">${t("Overslaan")}</button>`)).join("")}</div></section>`;
+      <div class="rows">${niet.map((x) => row(x, "", `<span>${keepBtn(x)}<button class="btn quiet" data-act="skip" data-uri="${esc(x.uri)}">${t("Overslaan")}</button></span>`)).join("")}</div></section>`;
   }
   html += analyseBlock(v.analyse);
   const binnen = by("binnen");
@@ -324,11 +334,11 @@ function trackBlock(t) {
     const on = chosen.has(g.label);
     const w = g.length ? (g.length / max) * 100 : 0;
     const tick = t.length ? `<span class="tick" style="left:${(t.length / max) * 100}%"></span>` : "";
-    const src = `${plural(g.sources, "bron", "bronnen")}${g.free ? `, <b>${tr("{n} vrij", { n: g.free })}</b>` : ""}`;
+    const src = g.disk ? `<b title="${esc(g.disk)}">${tr("al op schijf")}</b>` : `${plural(g.sources, "bron", "bronnen")}${g.free ? `, <b>${tr("{n} vrij", { n: g.free })}</b>` : ""}`;
     return `<button class="ver ${g.label ? "" : "plain"}" data-act="toggle" data-uri="${esc(t.uri)}" data-label="${esc(g.label)}"
         aria-pressed="${on}" title="${esc(g.example)}">
       <span class="box" aria-hidden="true"></span>
-      <span class="vname">${esc(tx(g.display))}${i === 0 ? `<span class="star" title="${tr("aanrader")}">&#9733;</span>` : ""}</span>
+      <span class="vname">${esc(tx(g.display))}${i === 0 && g.sources ? `<span class="star" title="${tr("aanrader")}">&#9733;</span>` : ""}</span>
       <span class="lenbar" aria-hidden="true" style="--min:${minPct}%"><span class="slot"><span class="fill" style="width:${w}%"></span></span>${tick}${g.length ? `<span class="cap${t.length && Math.abs(g.length - t.length) <= 3 ? " same" : ""}" style="left:${w}%"></span>` : ""}</span>
       <span class="len">${fmt(g.length)}</span>
       <span class="src">${src}</span>
@@ -345,6 +355,7 @@ function trackBlock(t) {
       <button class="btn quiet" data-act="none" data-uri="${esc(t.uri)}">${tr("Niets aanvinken")}</button>
       <button class="btn quiet" data-act="skip" data-uri="${esc(t.uri)}">${tr("Overslaan")}</button>
       <button class="btn quiet" data-act="research" data-uri="${esc(t.uri)}">${tr("Opnieuw zoeken")}</button>
+      ${keepBtn(t)}
     </div>
   </article>`;
 }
@@ -395,15 +406,18 @@ function renderBar() {
   if (!v || !v.counts.kiezen || S.screen === "analyse") { bar.hidden = true; return; }
   const picks = selectedPicks();
   const tracks = Object.values(S.sel).filter((s) => s.size).length;
+  // wat al op schijf staat wordt niet opnieuw gedownload
+  const onDisk = new Set(v.tracks.flatMap((x) => x.groups.filter((g) => g.disk).map((g) => x.uri + "|" + g.label)));
+  const have = picks.filter((p) => onDisk.has(p.uri + "|" + p.label)).length, fresh = picks.length - have;
   bar.hidden = false;
   $("#bar-text").innerHTML = picks.length
-    ? t("<b>{n}</b> {files} van {tracks} aangevinkt", { n: picks.length, files: t(picks.length === 1 ? "bestand" : "bestanden"), tracks: plural(tracks, "nummer", "nummers") })
+    ? t("<b>{n}</b> {files} van {tracks} aangevinkt", { n: picks.length, files: t(picks.length === 1 ? "bestand" : "bestanden"), tracks: plural(tracks, "nummer", "nummers") }) + (have ? `, ${t("{n} al op schijf", { n: have })}` : "")
     : t("Nog niets aangevinkt");
   const b = $("#bar-btn");
   // loopt er al iets, dan gaat het achteraan in de wachtrij
-  b.textContent = S.app.running || (S.app.queue || []).length
-    ? t("In de wachtrij: {n}", { n: plural(picks.length, "bestand", "bestanden") })
-    : t("Download {n}", { n: plural(picks.length, "bestand", "bestanden") });
+  b.textContent = have && !fresh ? t("Keuze bewaren") : S.app.running || (S.app.queue || []).length
+    ? t("In de wachtrij: {n}", { n: plural(fresh, "bestand", "bestanden") })
+    : t("Download {n}", { n: plural(fresh, "bestand", "bestanden") });
   b.disabled = !picks.length;
 }
 
@@ -431,6 +445,9 @@ function renderTask() {
     if (t.current) now = tr("Nu: {x}", { x: t.current });
   } else if (t.type === "wav") {
     title = tr("rekordbox-export voorbereiden");
+  } else if (t.type === "covers") {
+    title = total ? tr("Coverart: {done} van {total} klaar", { done, total }) : tr("Coverart voorbereiden");
+    if (t.current) now = tr("Nu: {x}", { x: t.current });
   } else if (t.type === "analyseren") {
     title = total ? tr("Analyseren: {done} van {total} klaar", { done, total }) : tr("Analyse voorbereiden");
     if (t.current) now = tr("Nu: {x}", { x: t.current });
@@ -438,12 +455,12 @@ function renderTask() {
     title = t.phase === "downloaden" ? tr("Downloaden: {done} van {total} binnen", { done, total }) : tr("Verbinden met Soulseek");
     if (t.round > 1) title += tr(", poging {n}", { n: t.round });
   }
-  const doneTitle = { zoeken: "Zoeken klaar", downloaden: "Downloaden klaar", installeren: "Analyse geïnstalleerd", analyseren: "Analyse klaar", wav: "AIFF voor rekordbox klaar" };
+  const doneTitle = { zoeken: "Zoeken klaar", downloaden: "Downloaden klaar", installeren: "Analyse geïnstalleerd", analyseren: "Analyse klaar", wav: "AIFF voor rekordbox klaar", covers: "Coverart klaar" };
   if (!running) title = tr(t.state === "klaar" ? (doneTitle[t.type] || "Klaar")
                      : t.state === "gestopt" ? "Gestopt" : "Er ging iets mis");
   if (S.view && t.index !== S.view.index && t.name && t.type !== "installeren" && t.type !== "wav") title += ` (${t.name})`;
   const pct = total ? Math.round((done / total) * 100) : 0;
-  const busyBar = running && !(t.phase === "zoeken" || t.phase === "downloaden" || (t.phase === "analyseren" && total) || (t.phase === "wav" && total) || t.type === "installeren");
+  const busyBar = running && !(t.phase === "zoeken" || t.phase === "downloaden" || (t.phase === "analyseren" && total) || (t.phase === "wav" && total) || (t.phase === "covers" && total) || t.type === "installeren");
   const file = running && t.type === "downloaden" && t.file && t.file.title
     ? `<div class="file"><span>${esc(t.file.title)}</span><span class="num">${esc(t.file.status || "")}</span>
         <div class="meter"><i style="width:${Math.min(100, t.file.pct || 0)}%"></i></div></div>` : "";
@@ -578,6 +595,16 @@ $("#main").addEventListener("click", async (e) => {
     } else if (act === "skip" || act === "reset") {
       await api("/api/choice", { index: v.index, uri, action: act === "skip" ? "overslaan" : "terug" });
       await openPlaylist(v.index);
+    } else if (act === "redo-all") {
+      // opnieuw zoeken hoort erbij: de bronnen van de vorige keer zijn vaak offline
+      const uris = v.tracks.filter((x) => x.status === "binnen").map((x) => x.uri);
+      if (!uris.length) return;
+      if (!confirm(t("{n} opnieuw zoeken en kiezen? Wat je al hebt staat straks aangevinkt en wordt niet opnieuw gedownload. Kies je een andere versie, dan wordt alleen die gedownload; het oude bestand blijft in de map staan.", { n: plural(uris.length, "nummer", "nummers") }))) return;
+      await api("/api/choice", { index: v.index, uris, action: "terug" });
+      await startSearch(uris);
+    } else if (act === "keep" || act === "keep-all") {
+      await api("/api/choice", { index: v.index, uris: act === "keep" ? [uri] : hadTracks(v).map((x) => x.uri), action: "houden" });
+      await openPlaylist(v.index);
     } else if (act === "open") {
       await api("/api/open", { index: v.index });
     } else if (act === "ana-open") {
@@ -585,6 +612,17 @@ $("#main").addEventListener("click", async (e) => {
     } else if (act === "ana-all" || act === "ana-none") {
       S.anaSel = new Set(act === "ana-none" ? [] : (S.anaOv || []).filter((p) => anaMissing(p.anaDoen)).map((p) => p.index));
       renderAnaRows();
+    } else if (act === "cov-check") {
+      const indexes = [...(S.anaSel || [])].filter((i) => (S.anaOv || []).some((p) => p.index === i && (p.anaDoen || []).length));
+      if (!indexes.length) return;
+      S.covSel = {};
+      await enqueue("/api/covers/check", { indexes });
+    } else if (act === "cov-add") {
+      const i = +b.dataset.i, imgs = [...(S.covSel[covKey(i)] || [])];
+      if (!imgs.length) return;
+      const p = (S.covOv || []).find((x) => x.index === i);
+      if (!confirm(t("{n} covers in de muziekbestanden van {name} zetten? Eerst gaat er een kopie naar data{sep}cover-backup.", { n: imgs.length, name: p ? p.name : "", sep: SEP }))) return;
+      await enqueue("/api/covers/add", { index: i, imgs });
     } else if (act === "refresh" || act === "retry") {
       await openPlaylist(S.current, true);
     } else if (act === "remove") {
@@ -1036,28 +1074,71 @@ async function loadAnaOverzicht() {
     // vanuit een playlist: die; anders alles met tracks die nog niet geanalyseerd zijn
     S.anaSel = new Set(S.anaPre || S.anaOv.filter((p) => anaMissing(p.anaDoen)).map((p) => p.index));
   }
+  try { S.covOv = (await api("/api/covers/overzicht")).playlists || []; } catch { S.covOv = S.covOv || []; }
   renderRail();
-  if (S.screen === "analyse") renderAnaRows();
+  if (S.screen === "analyse") { renderAnaRows(); renderCovers(); }
 }
+
+/* coverart: tracks zonder cover in het bestand, met een voorstel om toe te voegen */
+
+function covKey(i) { return String(i); }
+function renderCovers() {
+  const el = $("#cov-sec");
+  if (!el) return;
+  const pls = (S.covOv || []).filter((p) => p.tracks && p.tracks.length);
+  const busy = (S.app.task && S.app.task.type === "covers" && S.app.task.state === "bezig") || (S.app.queue || []).some((q) => q.type === "covers");
+  const allOk = (S.covOv || []).filter((p) => p.tracks && !p.tracks.length);
+  if (!pls.length) {
+    el.innerHTML = allOk.length && !busy ? `<p class="hint cov-ok">${t("Coverart: alle tracks in {names} hebben een cover.", { names: allOk.map((p) => esc(p.name)).join(", ") })}</p>` : "";
+    return;
+  }
+  S.covSel = S.covSel || {};
+  el.innerHTML = `<h2 class="ana-step"><span class="n">♪</span><span>${t("Coverart")}</span></h2>
+    <p class="hint">${t("Deze tracks hebben geen cover in het bestand, dus Traktor en rekordbox laten er geen zien. Kijk de voorstellen na: vink uit wat niet klopt.")}</p>` +
+    pls.map((p) => {
+      const k = covKey(p.index);
+      if (!S.covSel[k]) S.covSel[k] = new Set(p.tracks.filter((x) => x.img).map((x) => x.img));
+      const sel = S.covSel[k], n = p.tracks.filter((x) => x.img && sel.has(x.img)).length;
+      const cards = p.tracks.map((x) => x.img
+        ? `<label class="cov-card${sel.has(x.img) ? "" : " off"}"><img src="/api/covers/img?i=${p.index}&f=${encodeURIComponent(x.img)}" alt="" loading="lazy">
+            <span class="cov-txt"><input type="checkbox" data-cov="${k}" data-img="${esc(x.img)}" ${sel.has(x.img) ? "checked" : ""}><b>${esc(x.naam.replace(/\.[^.]+$/, ""))}</b>
+            <small>${esc(x.bron || "")}: ${esc(x.gevonden || "")}</small></span></label>`
+        : `<div class="cov-card none"><span class="ph" aria-hidden="true">?</span><span class="cov-txt"><b>${esc(x.naam.replace(/\.[^.]+$/, ""))}</b><small>${t("Niets gevonden. Zet er zelf een in, bijvoorbeeld met Mp3tag.")}</small></span></div>`).join("");
+      return `<div class="cov-pl"><h3 class="sub">${esc(p.name)} <span class="opt">${t("{z} van {n} zonder cover", { z: p.tracks.length, n: p.totaal })}</span></h3>
+        <div class="cov-grid">${cards}</div>
+        <div class="actions"><button class="btn primary" data-act="cov-add" data-i="${p.index}" ${n && !busy ? "" : "disabled"}>${n === 1 ? t("1 cover toevoegen") : t("{n} covers toevoegen", { n })}</button></div></div>`;
+    }).join("") +
+    `<p class="keep">${t("Toevoegen zet de cover in het muziekbestand zelf; verder blijft alles gelijk, dat controleert hij na het schrijven. Eerst gaat een kopie van elk bestand naar <code>data{sep}cover-backup</code>. Staat de track al in Traktor, laat Traktor het bestand dan opnieuw inlezen.", { sep: SEP })}</p>`;
+}
+$("#main").addEventListener("change", (e) => {
+  const c = e.target.closest("input[data-cov]");
+  if (!c) return;
+  const set = S.covSel[c.dataset.cov];
+  c.checked ? set.add(c.dataset.img) : set.delete(c.dataset.img);
+  renderCovers();
+});
 
 function renderAnaScreen() {
   const a = S.app.setup.analyse || {};
   $("#bar").hidden = true;
   rescueAnalyse(), $("#main").innerHTML = `<div class="stage ana-stage"><header class="ana-head">
       <h1>${t("Analyseren & exporteren")}</h1>
-      <p>${t("BPM, beatgrid, cues en key per playlist, klaar voor Traktor en rekordbox. Je muziekbestanden worden alleen gelezen, nooit aangepast.")}</p>
+      <p>${t("BPM, beatgrid, cues en key per playlist, klaar voor Traktor en rekordbox. Je muziekbestanden worden alleen gelezen, nooit aangepast. Alleen covers toevoegen verandert ze, en alleen als je daar zelf op klikt.")}</p>
       <p class="keep">${t("Loop de tracks na voor je ermee draait: het beatgrid is meestal heel nauwkeurig, en de cues zijn een vertrekpunt dat je zelf bijschaaft.")}</p>
     </header></div>
     <div id="task"></div>
     ${a.installed ? `<section><h2 class="ana-step"><span class="n">1</span><span>${t("Welke playlists?")}</span></h2>
       <p class="hint">${t("Per playlist zie je hoeveel tracks nog geanalyseerd moeten worden met de keuzes hieronder. Al geanalyseerde tracks slaat hij over.")}</p>
       <div class="ana-pls" id="ana-pls"></div>
-      <div class="actions" style="margin-top:12px"><button class="btn quiet" data-act="ana-all">${t("Alles met nieuwe tracks")}</button><button class="btn quiet" data-act="ana-none">${t("Niets")}</button></div>
-    </section>` : ""}
+      <div class="actions" style="margin-top:12px"><button class="btn quiet" data-act="ana-all">${t("Alles met nieuwe tracks")}</button><button class="btn quiet" data-act="ana-none">${t("Niets")}</button>
+        <button class="btn quiet" data-act="cov-check" id="cov-check" style="margin-left:auto" title="${esc(t("Kijkt welke tracks van de gekozen playlists geen cover in het bestand hebben en zoekt er een. Verandert nog niets."))}">${t("Check coverart")}</button></div>
+    </section>
+    <section id="cov-sec"></section>` : ""}
     <div id="ana-slot"></div>`;
   placeAnalyse();
   renderAnalyse();
   renderAnaRows();
+  renderCovers();
   renderTask();
 }
 
@@ -1091,6 +1172,7 @@ function updateGo() {
   const n = S.anaSel ? [...S.anaSel].filter((i) => (S.anaOv || []).some((p) => p.index === i && (p.anaDoen || []).length)).length : 0;
   $("#rb-go").textContent = n === 1 ? t("1 playlist analyseren") : t("{n} playlists analyseren", { n });
   $("#rb-go").disabled = !n;
+  if ($("#cov-check")) $("#cov-check").disabled = !n;
 }
 
 // Cue-opties: alleen tonen met het vinkje Cues; de waveform laat zien waar ze komen.

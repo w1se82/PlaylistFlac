@@ -70,6 +70,12 @@ function Format-Length($sec) {
     return '{0}:{1:00}' -f [int][math]::Floor($sec / 60), ($sec % 60)
 }
 
+# Zo staat een versie in beeld en in keuzes.json.
+function Get-LabelDisplay($label) {
+    if ($label) { return (Get-Culture).TextInfo.ToTitleCase($label) }
+    return '(zonder aanduiding)'
+}
+
 # Groepeert zoekresultaten per versie en zet de beste keuze bovenaan.
 function Group-Versions($results, $track) {
     $split = Split-Title $track.Title
@@ -162,7 +168,7 @@ function Group-Versions($results, $track) {
             Select-Object -First 8)
         [pscustomobject]@{
             Label   = $g.Label
-            Display = $(if ($g.Label) { (Get-Culture).TextInfo.ToTitleCase($g.Label) } else { '(zonder aanduiding)' })
+            Display = (Get-LabelDisplay $g.Label)
             Length  = $(if ($lengths.Count) { $lengths[[int][math]::Floor($lengths.Count / 2)] } else { 0 })
             Sources = $users.Count
             Free    = $freeCount

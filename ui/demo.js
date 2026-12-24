@@ -166,24 +166,35 @@
         const i = SONGS.findIndex((s) => s[1] === t.title);
         if (SONGS[i][3] === "niets") { t.status = "nietgevonden"; t.groups = []; return tr("Niet gevonden: {x}", { x: `${t.artist} - ${t.title}` }); }
         t.status = "kiezen"; t.groups = groupsFor(i, t.length);
+        if (t.had) t.groups[0].disk = t.bestand;
         return tr("{x}: {n} versies", { x: `${t.artist} - ${t.title}`, n: t.groups.length });
       });
       return { ok: true };
     },
     "POST /api/download": (b) => {
       const seenUri = new Set();
-      const items = b.picks.filter((p) => !seenUri.has(p.uri) && seenUri.add(p.uri));
+      // al op schijf: meteen binnen
+      const todo = b.picks.filter((p) => {
+        const t = lists[+b.index].tracks.find((x) => x.uri === p.uri);
+        if (!t.groups.some((g) => g.label === p.label && g.disk)) return true;
+        t.status = "binnen"; t.had = false;
+        return false;
+      });
+      if (!todo.length) return { ok: true };
+      const items = todo.filter((p) => !seenUri.has(p.uri) && seenUri.add(p.uri));
       runTask("downloaden", +b.index, items, (t, p) => {
         const g = t.groups.find((x) => x.label === p.label) || t.groups[0];
-        t.status = "binnen"; t.versie = g.display; t.bestand = g.example; t.groups = [];
+        t.status = "binnen"; t.versie = g.display; t.bestand = g.example; t.groups = []; t.had = false;
         return tr("Binnen: {x}", { x: g.example });
       });
       return { ok: true };
     },
     "POST /api/choice": (b) => {
-      const t = lists[+b.index].tracks.find((x) => x.uri === b.uri);
-      if (b.action === "overslaan") t.status = "overgeslagen";
-      else { const i = SONGS.findIndex((s) => s[1] === t.title); t.status = "kiezen"; t.groups = groupsFor(i, t.length); }
+      for (const t of lists[+b.index].tracks.filter((x) => x.uri === b.uri || (b.uris || []).includes(x.uri))) {
+        if (b.action === "overslaan") { t.status = "overgeslagen"; t.had = false; }
+        else if (b.action === "houden") { t.status = "binnen"; t.groups = []; t.had = false; }
+        else { const i = SONGS.findIndex((s) => s[1] === t.title); t.had = t.status === "binnen"; t.status = "kiezen"; t.groups = groupsFor(i, t.length); if (t.had) t.groups[0].disk = t.bestand; }
+      }
       return { ok: true };
     },
     "POST /api/cancel": () => {

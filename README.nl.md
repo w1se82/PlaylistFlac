@@ -2,7 +2,7 @@
 
 [English](README.md) | **Nederlands**
 
-Versie 2.0.0
+Versie 2.1.0
 
 Je Spotify-playlists als mappen met FLAC-bestanden (of mp3 320), gedownload
 via Soulseek.
@@ -14,6 +14,18 @@ alleen de korte radio-versie. Komen er nummers bij op de playlist, dan staan ze
 de volgende keer klaar.
 
 ![PlaylistFlac: per nummer de versies, met een lengtebalk en de Spotify-lengte als cyaan streep](docs/screenshot.png)
+
+## Nieuw in 2.1.0
+
+- **Alles opnieuw kiezen**: een knop bovenaan de playlist die alles wat binnen
+  is opnieuw laat kiezen en meteen opnieuw zoekt.
+- **Wat al op schijf staat wordt niet opnieuw gedownload.** Die versies staan
+  aangevinkt met *al op schijf*; kies je een andere, dan wordt alleen die
+  gedownload. Mp3 en FLAC van dezelfde versie tellen als hetzelfde. Oude
+  bestanden blijven staan, en met *Oude houden* draai je het terug.
+- **Check coverart** in het analysescherm: zoekt covers (Deezer, anders iTunes)
+  voor tracks die er geen hebben. Jij kiest welke erin komen; pas dan worden
+  die bestanden aangepast, met eerst een kopie in `data\cover-backup`.
 
 ## Nieuw in 2.0.0: de eerste release
 
@@ -353,7 +365,10 @@ Verschillen met Windows:
   mislukt (en waarom).
 - **Overslaan**: wordt niet meer gevraagd. Terughalen kan onder *Overgeslagen*.
 - **Opnieuw kiezen** (onder *Binnen*): wil je toch een andere versie, dan zet
-  dit het nummer terug in de lijst.
+  dit het nummer terug in de lijst. *Alles opnieuw kiezen* bovenaan doet dat
+  voor alles wat binnen is en zoekt meteen opnieuw. Versies die al op schijf
+  staan zijn dan aangevinkt en worden niet opnieuw gedownload. Met *Oude
+  houden* draai je het terug. Oude bestanden worden nooit weggegooid.
 
 ### Welke versie is de aanrader?
 

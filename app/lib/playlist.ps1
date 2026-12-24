@@ -16,6 +16,27 @@ function Save-Choices($h, $path) {
     [IO.File]::WriteAllText($path, ($h | ConvertTo-Json -Depth 4), $Utf8)
 }
 
+# Past de keuze voor een nummer aan (daarna zelf Save-Choices doen):
+#   overslaan  niet meer aanbieden
+#   terug      opnieuw kiezen, ook als er al een versie in de map staat
+#   houden     toch niet opnieuw: terug naar de versie die al binnen was
+# Bij 'terug' gaat de oude versie mee als 'vorige', zodat 'houden' hem kent.
+function Set-Choice($choices, $track, $action) {
+    $uri = $track.Uri; $prev = $choices[$uri]; $titel = "$($track.Artist) - $($track.Title)"
+    if ($action -eq 'overslaan') {
+        $choices[$uri] = @{ status = 'overgeslagen'; titel = $titel }
+    } elseif ($action -eq 'houden') {
+        if (-not $prev -or $prev.status -ne 'opnieuw') { return }
+        # zonder 'vorige' werd hij herkend aan wat er in de map staat; dat gebeurt dan weer
+        if ($prev.vorige) { $choices[$uri] = $prev.vorige } else { $choices.Remove($uri) }
+    } else {
+        if ($prev -and $prev.status -eq 'opnieuw') { return }
+        $new = @{ status = 'opnieuw'; titel = $titel }
+        if ($prev -and $prev.status -eq 'binnen') { $new.vorige = @{ status = 'binnen'; versie = $prev.versie; bestand = $prev.bestand } }
+        $choices[$uri] = $new
+    }
+}
+
 # Nummers die sockseek (versie-kiezen = uit) al binnen heeft gehaald
 function Read-IndexDone($path) {
     $h = @{}
@@ -54,6 +75,11 @@ function Get-FolderIndex($outDir) {
 function Find-InFolder($track, $fi) {
     $hit = $fi.Index["$($track.Artist)|$($track.Title)".ToLower()]
     if ($hit) { return $hit }
+    return Find-AllInFolder $track $fi | Select-Object -First 1
+}
+
+# Alle bestanden in de map die bij dit nummer lijken te horen (elke versie).
+function Find-AllInFolder($track, $fi) {
     $split = Split-Title $track.Title
     $base = Flat $split.Base
     if ($base.Length -lt 2) { return $null }
@@ -65,9 +91,53 @@ function Find-InFolder($track, $fi) {
     foreach ($f in $fi.Files) {
         if (-not $f.Flat.Contains($base)) { continue }
         if (@($own | Where-Object { -not $f.Flat.Contains($_) }).Count) { continue }
-        foreach ($a in $artists) { if ($f.Flat.Contains($a)) { return $f.Name } }
+        foreach ($a in $artists) { if ($f.Flat.Contains($a)) { $f.Name; break } }
     }
-    return $null
+}
+
+# Welke versies van dit nummer staan al op schijf? Geeft label -> bestandsnaam, met
+# dezelfde labels als de zoekresultaten (Group-Versions). $choice is de keuze uit
+# keuzes.json: daarin staat welke versie een eerder gedownload bestand was, ook als
+# dat niet aan de bestandsnaam te zien is.
+function Get-DiskVersions($track, $choice, $fi) {
+    $h = @{}
+    $old = if ($choice.vorige) { $choice.vorige } else { $choice }
+    $known = @{}
+    if ($old.bestand) {
+        $files = @("$($old.bestand)" -split ' \+ '); $names = @("$($old.versie)" -split ' \+ ')
+        for ($i = 0; $i -lt $files.Count; $i++) {
+            if (-not @($fi.Files | Where-Object { $_.Name -eq $files[$i] }).Count) { continue }   # weggegooid
+            $known[$files[$i]] = $true
+            $label = if ($names.Count -ne $files.Count -or $names[$i] -in 'stond al in de map', 'automatisch') {
+                Get-FileVersion $files[$i] (Split-Title $track.Title).Base
+            } elseif ($names[$i] -eq '(zonder aanduiding)') { '' } else { $names[$i].ToLowerInvariant() }
+            if (-not $h.ContainsKey($label)) { $h[$label] = $files[$i] }
+        }
+    }
+    foreach ($f in @(Find-AllInFolder $track $fi)) {
+        if (-not $f -or $known[$f]) { continue }
+        $label = Get-FileVersion $f (Split-Title $track.Title).Base
+        if (-not $h.ContainsKey($label)) { $h[$label] = $f }
+    }
+    return $h
+}
+
+# Aangevinkte versies die al op schijf staan hoeven niet gedownload te worden: die
+# meteen op 'binnen' zetten. Geeft terug wat er nog wel gedownload moet worden.
+function Skip-DiskPicks($picks, $tracks, $outDir, $choicesPath) {
+    $folder = Get-FolderIndex $outDir
+    $choices = Read-Choices $choicesPath      # zoals het was; Remember-Choice schrijft zelf
+    $byUri = @{}; foreach ($t in $tracks) { $byUri[$t.Uri] = $t }
+    $disk = @{}
+    foreach ($p in $picks) {
+        $t = $byUri[$p.uri]; $c = $choices[$p.uri]
+        if ($t -and $c -and $c.status -eq 'opnieuw') {
+            if (-not $disk[$p.uri]) { $disk[$p.uri] = Get-DiskVersions $t $c $folder }
+            $file = $disk[$p.uri]["$($p.label)"]
+            if ($file) { Remember-Choice $t (Get-LabelDisplay $p.label) $file $choicesPath; continue }
+        }
+        $p
+    }
 }
 
 # Schrijft <playlist>.m3u8 in de playlistmap: het playlistformaat dat
@@ -89,7 +159,8 @@ function Write-PlaylistM3u($info, $outDir) {
         $c = $choices[$t.Uri]
         $files = @()
         if ($c -and $c.status -eq 'binnen' -and $c.bestand) { $files = @("$($c.bestand)" -split ' \+ ') }
-        elseif (-not $c) { $f = Find-InFolder $t $folder; if ($f) { $files = @($f) } }
+        elseif ($c -and $c.vorige.bestand) { $files = @("$($c.vorige.bestand)" -split ' \+ ') }   # wordt opnieuw gekozen
+        elseif (-not $c -or $c.status -eq 'opnieuw') { $f = Find-InFolder $t $folder; if ($f) { $files = @($f) } }
         foreach ($f in $files) {
             $name = $here[$f.ToLower()]
             if (-not $name -or $used[$name]) { continue }
